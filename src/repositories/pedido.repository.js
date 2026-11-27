@@ -1,0 +1,104 @@
+const db = require('../config/db');
+const pool = db.pool || db;
+
+// Error con código HTTP para que el controller sepa qué responder
+class ErrorNegocio extends Error {
+  constructor(status, mensaje) {
+    super(mensaje);
+    this.status = status;
+  }
+}
+
+const SELECT_PEDIDO = `
+  SELECT p.id, p.usuario_id, u.nombre AS cliente, u.email, p.metodo, p.direccion,
+         p.telefono, p.estado, p.total, p.creado_en
+  FROM pedidos p
+  JOIN usuarios u ON u.id = p.usuario_id`;
+
+// Crea el pedido y descuenta stock en UNA transacción:
+// si un producto falla, no queda nada a medias (ROLLBACK)
+const crear = async ({ usuarioId, metodo, direccion, telefono, items }) => {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+
+    let total = 0;
+    const lineas = [];
+    for (const item of items) {
+      // UPDATE condicional y atómico: solo descuenta si alcanza el stock.
+      // Si dos compras llegan a la vez por la última unidad, solo una lo logra.
+      const { rows } = await cliente.query(
+        `UPDATE productos SET stock = stock - $2::int
+         WHERE id = $1 AND activo = TRUE AND stock >= $2::int
+         RETURNING id, nombre, precio, descuento`,
+        [item.producto_id, item.cantidad]
+      );
+      if (rows.length === 0) {
+        const { rows: existe } = await cliente.query(
+          'SELECT nombre, stock FROM productos WHERE id = $1 AND activo = TRUE',
+          [item.producto_id]
+        );
+        if (existe.length === 0) {
+          throw new ErrorNegocio(400, `El producto ${item.producto_id} no existe`);
+        }
+        throw new ErrorNegocio(409, `Stock insuficiente para "${existe[0].nombre}" (quedan ${existe[0].stock})`);
+      }
+      const producto = rows[0];
+      // El precio lo calcula el servidor, con el descuento vigente
+      const precioUnitario = Math.round(producto.precio * (1 - producto.descuento / 100));
+      total += precioUnitario * item.cantidad;
+      lineas.push({ productoId: producto.id, cantidad: item.cantidad, precioUnitario });
+    }
+
+    const { rows } = await cliente.query(
+      `INSERT INTO pedidos (usuario_id, metodo, direccion, telefono, total)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [usuarioId, metodo, direccion, telefono, total]
+    );
+    const pedidoId = rows[0].id;
+
+    for (const linea of lineas) {
+      await cliente.query(
+        `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario)
+         VALUES ($1, $2, $3, $4)`,
+        [pedidoId, linea.productoId, linea.cantidad, linea.precioUnitario]
+      );
+    }
+
+    await cliente.query('COMMIT');
+    return pedidoId;
+  } catch (err) {
+    await cliente.query('ROLLBACK');
+    throw err;
+  } finally {
+    cliente.release();
+  }
+};
+
+// usuarioId = null -> todos los pedidos (vendedor/admin)
+const listar = async (usuarioId) => {
+  const { rows } = usuarioId
+    ? await pool.query(`${SELECT_PEDIDO} WHERE p.usuario_id = $1 ORDER BY p.id DESC`, [usuarioId])
+    : await pool.query(`${SELECT_PEDIDO} ORDER BY p.id DESC`);
+  return rows;
+};
+
+const buscarPorId = async (id) => {
+  const { rows } = await pool.query(`${SELECT_PEDIDO} WHERE p.id = $1`, [id]);
+  if (!rows[0]) return undefined;
+  const { rows: items } = await pool.query(
+    `SELECT d.producto_id, pr.nombre, pr.imagen, d.cantidad, d.precio_unitario
+     FROM detalle_pedido d
+     JOIN productos pr ON pr.id = d.producto_id
+     WHERE d.pedido_id = $1 ORDER BY pr.nombre`,
+    [id]
+  );
+  return { ...rows[0], items };
+};
+
+const cambiarEstado = async (id, estado) => {
+  await pool.query('UPDATE pedidos SET estado = $2 WHERE id = $1', [id, estado]);
+  return buscarPorId(id);
+};
+
+module.exports = { ErrorNegocio, crear, listar, buscarPorId, cambiarEstado };
