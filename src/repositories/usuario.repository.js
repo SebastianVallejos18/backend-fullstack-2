@@ -27,11 +27,13 @@ const listar = async () => {
   return rows;
 };
 
-const actualizar = async (id, { nombre, rol }) => {
+// COALESCE: si un campo viene null, se mantiene el valor actual
+const actualizar = async (id, { nombre, email, rol }) => {
   const { rows } = await pool.query(
-    `UPDATE usuarios SET nombre = COALESCE($2, nombre), rol = COALESCE($3, rol)
+    `UPDATE usuarios
+     SET nombre = COALESCE($2, nombre), email = COALESCE($3, email), rol = COALESCE($4, rol)
      WHERE id = $1 RETURNING ${COLUMNAS}`,
-    [id, nombre ?? null, rol ?? null]
+    [id, nombre ?? null, email ?? null, rol ?? null]
   );
   return rows[0];
 };
@@ -44,4 +46,21 @@ const desactivar = async (id) => {
   return rows[0];
 };
 
-module.exports = { crear, buscarPorEmail, buscarPorId, listar, actualizar, desactivar };
+const activar = async (id) => {
+  const { rows } = await pool.query(
+    `UPDATE usuarios SET activo = TRUE WHERE id = $1 RETURNING ${COLUMNAS}`,
+    [id]
+  );
+  return rows[0];
+};
+
+const contarAdminsActivos = async () => {
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS total FROM usuarios WHERE rol = 'ADMIN' AND activo = TRUE`
+  );
+  return rows[0].total;
+};
+
+module.exports = {
+  crear, buscarPorEmail, buscarPorId, listar, actualizar, desactivar, activar, contarAdminsActivos,
+};
