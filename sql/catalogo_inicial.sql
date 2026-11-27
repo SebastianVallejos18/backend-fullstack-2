@@ -1,0 +1,72 @@
+-- Carga inicial del catálogo (generado desde el catálogo del frontend)
+-- Se puede correr más de una vez: no duplica filas
+INSERT INTO categorias (slug, titulo) VALUES
+  ('guitarras-acusticas', 'Guitarras Acústicas'),
+  ('guitarras-electricas', 'Guitarras Eléctricas'),
+  ('bajos-electricos', 'Bajos Eléctricos'),
+  ('baterias', 'Baterías'),
+  ('teclados-y-pianos', 'Teclados y Pianos'),
+  ('amplificadores', 'Amplificadores'),
+  ('microfonos', 'Micrófonos'),
+  ('pedales-de-efectos', 'Pedales de Efectos'),
+  ('accesorios', 'Accesorios'),
+  ('estudio-y-grabacion', 'Estudio y Grabación')
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO productos (nombre, descripcion, precio, stock, imagen, descuento, categoria_id)
+SELECT v.nombre, v.descripcion, v.precio, v.stock, v.imagen, v.descuento, c.id
+FROM (VALUES
+  ('Guitarra Acústica Folk', 'Tapa de abeto, aros y fondo de meranti. Ideal para iniciantes.', 129990, 10, '/guitarra.jpeg', 20, 'guitarras-acusticas'),
+  ('Guitarra Acústica Dreadnought', 'Tapa de abeto macizo, brazo de caoba. Sonido cálido y proyectado.', 189990, 10, '/guitarra.jpeg', 0, 'guitarras-acusticas'),
+  ('Guitarra Acústica Clásica 4/4', 'Nailon, tapa de abeto. Ideal para estudio y flamenco.', 89990, 10, '/guitarra.jpeg', 0, 'guitarras-acusticas'),
+  ('Guitarra Electroacústica', 'Pickup integrado, afinador incorporado.', 349990, 10, '/guitarra.jpeg', 0, 'guitarras-acusticas'),
+  ('Guitarra 3/4 Niños', 'Tamaño reducido para niños de 6 a 10 años.', 79990, 10, '/guitarra.jpeg', 0, 'guitarras-acusticas'),
+  ('Guitarra Eléctrica Stratocaster', 'Cuerpo de álamo, mástil de arce, pastillas SSS.', 249990, 10, '/guitarra.jpeg', 10, 'guitarras-electricas'),
+  ('Guitarra Eléctrica Les Paul', 'Cuerpo caoba, tapa arce, pastillas humbucker.', 329990, 10, '/guitarra.jpeg', 0, 'guitarras-electricas'),
+  ('Guitarra Eléctrica SG', 'Cuerpo caoba, mástil caoba, 2 humbuckers.', 319990, 10, '/guitarra.jpeg', 0, 'guitarras-electricas'),
+  ('Guitarra Eléctrica Telecaster', 'Cuerpo álamo, clavijero vintage, 2 pastillas single.', 239990, 10, '/guitarra.jpeg', 0, 'guitarras-electricas'),
+  ('Guitarra Eléctrica Semi-hollow', 'Semi-hueca, 2 humbuckers, ideal para jazz y blues.', 549990, 10, '/guitarra.jpeg', 0, 'guitarras-electricas'),
+  ('Bajo Eléctrico 4 Cuerdas', 'Pickup PJ, cuerpo álamo, mástil arce.', 299990, 10, '/bajo.jpeg', 0, 'bajos-electricos'),
+  ('Bajo Eléctrico Jazz Bass', 'Alder body, 2 Alnico V Jazz single-coil.', 699990, 10, '/bajo.jpeg', 0, 'bajos-electricos'),
+  ('Bajo Acústico 4 Cuerdas', 'Electroacústico, afinador incorporado.', 429990, 10, '/bajo.jpeg', 0, 'bajos-electricos'),
+  ('Batería Acústica 5 piezas', 'Incluye stands, platillos y pedal de bombo.', 599990, 10, '/bateria.jpeg', 0, 'baterias'),
+  ('Batería Electrónica 8 pads', 'Módulo TD-02, 8 pads de goma, pedal hi-hat.', 799990, 10, '/bateria.jpeg', 30, 'baterias'),
+  ('Caja Snare 14', 'Acero, 14x5, 10 tensores.', 89990, 10, '/bateria.jpeg', 0, 'baterias'),
+  ('Platillo Hi-Hat 14', 'Latón B20, sonido brillante y claro.', 149990, 10, '/bateria.jpeg', 0, 'baterias'),
+  ('Platillo Crash 16', 'Latón B20, ataque rápido.', 129990, 10, '/bateria.jpeg', 0, 'baterias'),
+  ('Teclado Digital 61 teclas', '61 teclas sensibles al tacto, 622 voces.', 249990, 10, '/teclado.jpeg', 20, 'teclados-y-pianos'),
+  ('Piano Digital 88 teclas', '88 teclas pesadas, 10 voces, pedal sustain incluido.', 499990, 10, '/teclado.jpeg', 0, 'teclados-y-pianos'),
+  ('Sintetizador 49 teclas', 'MIDI controller, 49 mini teclas.', 129990, 10, '/teclado.jpeg', 0, 'teclados-y-pianos'),
+  ('Teclado MIDI 88 teclas', '88 teclas martillo, sin sonidos propios.', 399990, 10, '/teclado.jpeg', 0, 'teclados-y-pianos'),
+  ('Amplificador Guitarra 15W', '15W, distorsión incorporada, entrada auxiliar.', 99990, 10, '/amplificador.jpeg', 0, 'amplificadores'),
+  ('Amplificador Guitarra 40W', '40W, 4 canales, efectos digitales integrados.', 299990, 10, '/amplificador.jpeg', 0, 'amplificadores'),
+  ('Amplificador Bajo 100W', '100W, tweeter integrado, ecualizador de 4 bandas.', 449990, 10, '/amplificador.jpeg', 0, 'amplificadores'),
+  ('Amplificador Acústico 40W', '60W, 2 canales, reverb y chorus incorporados.', 499990, 10, '/amplificador.jpeg', 0, 'amplificadores'),
+  ('Micrófono Dinámico Cardioide', 'Estándar industria para voz en vivo.', 149990, 10, '/microfono.jpeg', 0, 'microfonos'),
+  ('Micrófono Dinámico Instrumento', 'Ideal para captura de instrumentos y amplificadores.', 139990, 10, '/microfono.jpeg', 0, 'microfonos'),
+  ('Micrófono Condensador', 'Cardioide, XLR, ideal para grabación en estudio.', 199990, 10, '/microfono.jpeg', 10, 'microfonos'),
+  ('Micrófono USB de Condensador', 'USB, 4 patrones polares, ideal para streaming y podcast.', 299990, 10, '/microfono.jpeg', 0, 'microfonos'),
+  ('Pedal Distorsión', 'Clásico pedal de distorsión, 3 controles.', 79990, 10, '/amplificador.jpeg', 0, 'pedales-de-efectos'),
+  ('Pedal Reverb', '8 modos de reverb, control de shimmer.', 179990, 10, '/amplificador.jpeg', 0, 'pedales-de-efectos'),
+  ('Pedal Multi-efectos', 'Diseño tipo pedalboard, 8 efectos simultáneos.', 349990, 10, '/amplificador.jpeg', 0, 'pedales-de-efectos'),
+  ('Pedal Tuner Cromático', 'Afinador cromático, indicador de tono.', 89990, 10, '/amplificador.jpeg', 0, 'pedales-de-efectos'),
+  ('Pedal Delay', 'Delay analógico cálido, tiempo 600ms.', 179990, 10, '/amplificador.jpeg', 0, 'pedales-de-efectos'),
+  ('Pedal Overdrive', 'Tube Screamer clásico, sonido suave y orgánico.', 99990, 10, '/amplificador.jpeg', 30, 'pedales-de-efectos'),
+  ('Cuerdas Guitarra Eléctrica 09-42', 'Juego 6 cuerdas, calibre ligero.', 8990, 10, '/guitarra.jpeg', 0, 'accesorios'),
+  ('Cuerdas Guitarra Acústica 12-53', 'Bronce fósforo, sonido cálido.', 10990, 10, '/guitarra.jpeg', 0, 'accesorios'),
+  ('Cuerdas Bajo 45-105', 'Cuerdas de níquel enrollado, set 4 cuerdas.', 14990, 10, '/bajo.jpeg', 0, 'accesorios'),
+  ('Púas de Guitarra x10 (0.73mm)', 'Celulosa, grosor medio.', 3990, 10, '/uñeta.jpeg', 0, 'accesorios'),
+  ('Capotraste Guitarra', 'Capotraste de resorte, compatible 6 cuerdas.', 12990, 10, '/guitarra.jpeg', 0, 'accesorios'),
+  ('Afinador de Clip', 'Afinador cromático de clip, pantalla giratoria.', 8990, 10, '/guitarra.jpeg', 0, 'accesorios'),
+  ('Cable Instrumento 3m', 'Cable trenzado, conectores dorados, 3 metros.', 12990, 10, '/amplificador.jpeg', 0, 'accesorios'),
+  ('Cable Instrumento 6m', 'Cable trenzado, conectores dorados, 6 metros.', 17990, 10, '/amplificador.jpeg', 0, 'accesorios'),
+  ('Soporte Guitarra de Piso', 'Soporte plegable con enganche automático.', 22990, 10, '/guitarra.jpeg', 0, 'accesorios'),
+  ('Soporte Guitarra de Pared', 'Montaje a pared, enganche automático.', 18990, 10, '/guitarra.jpeg', 0, 'accesorios'),
+  ('Interfaz de Audio 2x2 USB', '1 entrada XLR+instrumento, 2 salidas, 24bit/192kHz.', 149990, 10, '/microfono.jpeg', 0, 'estudio-y-grabacion'),
+  ('Auriculares de Estudio', 'Circumaurales, respuesta 15Hz-20kHz.', 79990, 10, '/auriculares.jpeg', 0, 'estudio-y-grabacion'),
+  ('Auriculares de Estudio Pro', 'Referencia de industria, sonido neutro y detailed.', 219990, 10, '/auriculares.jpeg', 0, 'estudio-y-grabacion'),
+  ('Monitor de Estudio', 'Altavoz activo, respuesta plana, ideal mezcla.', 349990, 10, '/parlante.jpeg', 0, 'estudio-y-grabacion'),
+  ('Pop Filter para Micrófono', 'Doble malla, brazo flexible con clip.', 14990, 10, '/microfono.jpeg', 0, 'estudio-y-grabacion')
+) AS v(nombre, descripcion, precio, stock, imagen, descuento, categoria)
+JOIN categorias c ON c.slug = v.categoria
+ON CONFLICT (nombre) DO NOTHING;
