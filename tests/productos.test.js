@@ -1,0 +1,76 @@
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { app, pool, request, prepararBase, crearUsuario, token } = require('./helpers');
+
+const nuevo = {
+  nombre: 'Ukelele de Prueba', descripcion: 'Caoba', precio: 49990, stock: 5,
+  imagen: '/guitarra.jpeg', descuento: 0, categoria_id: 1,
+};
+
+describe('Catálogo de productos', () => {
+  let admin;
+  let vendedor;
+  let cliente;
+  let idProducto;
+
+  before(async () => {
+    await prepararBase();
+    await crearUsuario('Admin', 'admin@prueba.cl', 'ADMIN');
+    await crearUsuario('Vendedor', 'vendedor@prueba.cl', 'VENDEDOR');
+    await crearUsuario('Cliente', 'cliente@prueba.cl', 'CLIENTE');
+    admin = await token('admin@prueba.cl');
+    vendedor = await token('vendedor@prueba.cl');
+    cliente = await token('cliente@prueba.cl');
+  });
+  after(() => pool.end());
+
+  it('el catálogo es público y trae los 51 productos con su categoría', async () => {
+    const r = await request(app).get('/api/v1/productos');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.length, 51);
+    assert.ok(r.body[0].categoria);
+  });
+
+  it('las categorías son públicas', async () => {
+    const r = await request(app).get('/api/v1/productos/categorias');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.length, 10);
+  });
+
+  it('CREATE: un VENDEDOR crea un producto (201)', async () => {
+    const r = await request(app).post('/api/v1/productos').set('Authorization', vendedor).send(nuevo);
+    assert.equal(r.status, 201);
+    assert.equal(r.body.categoria, 'Guitarras Acústicas');
+    idProducto = r.body.id;
+  });
+
+  it('un CLIENTE no puede crear productos (403)', async () => {
+    const r = await request(app).post('/api/v1/productos').set('Authorization', cliente)
+      .send({ ...nuevo, nombre: 'Otro' });
+    assert.equal(r.status, 403);
+  });
+
+  it('nombre repetido (409) y categoría inexistente (400)', async () => {
+    const repetido = await request(app).post('/api/v1/productos').set('Authorization', admin).send(nuevo);
+    assert.equal(repetido.status, 409);
+    const sinCategoria = await request(app).post('/api/v1/productos').set('Authorization', admin)
+      .send({ ...nuevo, nombre: 'Sin categoría', categoria_id: 999 });
+    assert.equal(sinCategoria.status, 400);
+  });
+
+  it('UPDATE: el vendedor actualiza el stock (200)', async () => {
+    const r = await request(app).put('/api/v1/productos/' + idProducto).set('Authorization', vendedor)
+      .send({ ...nuevo, stock: 20 });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.stock, 20);
+  });
+
+  it('DELETE: el vendedor no puede desactivar (403), el admin sí (200) y deja de verse (404)', async () => {
+    const comoVendedor = await request(app).delete('/api/v1/productos/' + idProducto).set('Authorization', vendedor);
+    assert.equal(comoVendedor.status, 403);
+    const comoAdmin = await request(app).delete('/api/v1/productos/' + idProducto).set('Authorization', admin);
+    assert.equal(comoAdmin.status, 200);
+    const despues = await request(app).get('/api/v1/productos/' + idProducto);
+    assert.equal(despues.status, 404);
+  });
+});

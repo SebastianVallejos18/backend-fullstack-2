@@ -1,0 +1,58 @@
+
+> sonido-vivo-backend@1.0.0 test
+> node --test --test-concurrency=1 --test-reporter=spec "tests/*.test.js"
+
+◇ injected env (8) from .env
+Conectado a la base de datos
+▶ Autenticación (registro, login y JWT)
+  ✔ registro crea un CLIENTE (201) y guarda la contraseña con hash (193.170635ms)
+  ✔ registro con un email repetido responde 409 (127.261667ms)
+  ✔ registro con datos inválidos responde 400 (9.880077ms)
+  ✔ login correcto devuelve 200 con token JWT y datos del usuario (122.079608ms)
+  ✔ login con contraseña incorrecta responde 401 (102.176415ms)
+  ✔ una ruta protegida sin token responde 401 (6.344645ms)
+  ✔ un token alterado responde 401 (105.640272ms)
+✔ Autenticación (registro, login y JWT) (931.974484ms)
+◇ injected env (8) from .env
+Conectado a la base de datos
+▶ Pedidos (flujo principal y regla de stock)
+  ✔ CREATE: el cliente crea un pedido (201), el total lo calcula el servidor y se descuenta el stock (28.301967ms)
+  ✔ regla de negocio: sin stock responde 409 y la transacción no deja nada a medias (20.008439ms)
+  ✔ regla de negocio: compras simultáneas no venden más unidades de las que hay (56.332672ms)
+  ✔ despacho sin dirección responde 400 (15.180697ms)
+  ✔ READ: cada cliente ve solo sus pedidos; el vendedor ve todos (23.718409ms)
+  ✔ un cliente no puede ver el detalle de un pedido ajeno (403) (8.199785ms)
+  ✔ UPDATE: el vendedor avanza el estado y no puede retrocederlo (409) (21.822413ms)
+  ✔ un cliente no puede cambiar estados (403) y un vendedor no puede comprar (403) (18.344745ms)
+✔ Pedidos (flujo principal y regla de stock) (1031.672296ms)
+◇ injected env (8) from .env
+Conectado a la base de datos
+▶ Catálogo de productos
+  ✔ el catálogo es público y trae los 51 productos con su categoría (19.009926ms)
+  ✔ las categorías son públicas (11.990939ms)
+  ✔ CREATE: un VENDEDOR crea un producto (201) (15.5803ms)
+  ✔ un CLIENTE no puede crear productos (403) (7.442952ms)
+  ✔ nombre repetido (409) y categoría inexistente (400) (23.997803ms)
+  ✔ UPDATE: el vendedor actualiza el stock (200) (12.962319ms)
+  ✔ DELETE: el vendedor no puede desactivar (403), el admin sí (200) y deja de verse (404) (19.091658ms)
+✔ Catálogo de productos (945.805368ms)
+◇ injected env (8) from .env
+Conectado a la base de datos
+▶ CRUD de usuarios (solo ADMIN)
+  ✔ CREATE: el admin crea un vendedor (201) (114.207597ms)
+  ✔ READ: el admin lista todos los usuarios (200) (10.062707ms)
+  ✔ UPDATE: el admin cambia nombre y email (200) (15.869833ms)
+  ✔ DELETE: desactivar es borrado lógico y el usuario ya no puede iniciar sesión (17.402559ms)
+  ✔ activar devuelve el acceso al usuario (200) (8.940862ms)
+  ✔ regla de negocio: no se puede desactivar al último administrador (409) (12.970554ms)
+  ✔ crear con un email repetido responde 409 (108.632171ms)
+  ✔ un CLIENTE no puede listar usuarios (403) (6.747141ms)
+✔ CRUD de usuarios (solo ADMIN) (877.331706ms)
+ℹ tests 30
+ℹ suites 4
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6579.110563
