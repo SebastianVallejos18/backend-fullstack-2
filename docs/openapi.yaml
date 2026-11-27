@@ -2,7 +2,14 @@ openapi: 3.0.3
 info:
   title: API Sonido Vivo
   version: 1.0.0
-  description: Usuarios, autenticación con JWT y roles (ADMIN, VENDEDOR, CLIENTE).
+  description: |
+    API REST de la tienda de instrumentos Sonido Vivo.
+
+    **Cómo probar endpoints protegidos:** haz `POST /auth/login`, copia el `token`
+    de la respuesta, presiona **Authorize** (arriba a la derecha) y pégalo.
+
+    **Roles:** ADMIN (gestiona todo), VENDEDOR (productos y estado de pedidos),
+    CLIENTE (compra y ve solo sus pedidos).
 servers:
   - url: /api/v1
 components:
@@ -31,7 +38,67 @@ components:
     Error:
       type: object
       properties:
-        error: { type: string }
+        error: { type: string, example: Mensaje que explica el problema }
+    Categoria:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        slug: { type: string, example: guitarras-acusticas }
+        titulo: { type: string, example: Guitarras Acústicas }
+    Producto:
+      type: object
+      properties:
+        id: { type: integer, example: 12 }
+        nombre: { type: string, example: Guitarra Acústica Folk }
+        descripcion: { type: string, example: 'Tapa de abeto, aros y fondo de meranti.' }
+        precio: { type: integer, description: Precio en pesos chilenos, example: 129990 }
+        stock: { type: integer, example: 10 }
+        imagen: { type: string, example: /guitarra.jpeg }
+        descuento: { type: integer, description: Porcentaje de descuento (0 a 90), example: 20 }
+        activo: { type: boolean, example: true }
+        categoria_id: { type: integer, example: 1 }
+        categoria_slug: { type: string, example: guitarras-acusticas }
+        categoria: { type: string, example: Guitarras Acústicas }
+    ProductoEntrada:
+      type: object
+      required: [nombre, precio, stock, categoria_id]
+      properties:
+        nombre: { type: string, minLength: 2, maxLength: 100, example: Ukelele Soprano }
+        descripcion: { type: string, example: 'Caoba, cuerdas de nylon.' }
+        precio: { type: integer, minimum: 0, example: 49990 }
+        stock: { type: integer, minimum: 0, example: 5 }
+        imagen: { type: string, example: /guitarra.jpeg }
+        descuento: { type: integer, minimum: 0, maximum: 90, example: 0 }
+        categoria_id: { type: integer, example: 1 }
+    ItemPedido:
+      type: object
+      properties:
+        producto_id: { type: integer, example: 12 }
+        nombre: { type: string, example: Guitarra Acústica Folk }
+        imagen: { type: string, example: /guitarra.jpeg }
+        cantidad: { type: integer, example: 2 }
+        precio_unitario: { type: integer, description: Precio pagado (con descuento) al momento de la compra, example: 103992 }
+    Pedido:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        usuario_id: { type: integer, example: 14 }
+        cliente: { type: string, example: Pablo }
+        email: { type: string, example: pablo@correo.cl }
+        metodo: { type: string, enum: [DESPACHO, RETIRO] }
+        direccion: { type: string, nullable: true, example: 'Av. Libertad 123, Viña del Mar' }
+        telefono: { type: string, example: '+56912345678' }
+        estado: { type: string, enum: [EN_PREPARACION, DESPACHADO, ENTREGADO] }
+        total: { type: integer, example: 207984 }
+        creado_en: { type: string, format: date-time }
+    PedidoDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Pedido'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ItemPedido' }
   responses:
     NoAutorizado:
       description: Sin token, alterado o vencido
@@ -39,10 +106,27 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Prohibido:
-      description: Rol insuficiente o cuenta ajena
+      description: Rol insuficiente o recurso de otro usuario
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    DatosInvalidos:
+      description: Datos inválidos (el mensaje indica cuál)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoEncontrado:
+      description: No existe o está desactivado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identificador numérico
+      schema: { type: integer, minimum: 1, example: 1 }
 paths:
   /health:
     get:
@@ -71,7 +155,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Usuario' }
-        '400': { description: Datos inválidos }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
         '409': { description: El email ya está registrado }
   /auth/login:
     post:
@@ -95,10 +179,15 @@ paths:
               schema:
                 type: object
                 properties:
-                  token: { type: string }
+                  token: { type: string, description: JWT firmado con HS256. Se envía como "Authorization Bearer <token>" }
                   usuario: { $ref: '#/components/schemas/UsuarioSesion' }
-        '400': { description: Faltan email o password }
-        '401': { description: Credenciales inválidas o cuenta desactivada }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401':
+          description: Credenciales inválidas o cuenta desactivada (mismo mensaje para no dar pistas)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: Credenciales inválidas }
   /usuarios:
     get:
       tags: [Usuarios]
@@ -114,12 +203,36 @@ paths:
                 items: { $ref: '#/components/schemas/Usuario' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
+    post:
+      tags: [Usuarios]
+      summary: Crear un usuario con cualquier rol (solo ADMIN)
+      description: A diferencia de /auth/registro, aquí el administrador elige el rol. La contraseña se guarda con hash bcrypt.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email, password, rol]
+              properties:
+                nombre: { type: string, example: Vendedor Uno }
+                email: { type: string, example: vendedor1@sonidovivo.cl }
+                password: { type: string, minLength: 8, example: Vende1234 }
+                rol: { type: string, enum: [ADMIN, VENDEDOR, CLIENTE] }
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { description: El email ya está registrado }
   /usuarios/{id}:
     parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer }
+      - $ref: '#/components/parameters/Id'
     get:
       tags: [Usuarios]
       summary: Ver un usuario (ADMIN cualquiera; los demás solo el propio)
@@ -136,7 +249,8 @@ paths:
         '404': { description: Usuario no encontrado }
     put:
       tags: [Usuarios]
-      summary: Modificar nombre o rol (solo ADMIN)
+      summary: Modificar nombre, email o rol (solo ADMIN)
+      description: Se envían solo los campos que cambian (al menos uno). No se puede quitar el rol ADMIN al último administrador activo.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -146,6 +260,7 @@ paths:
               type: object
               properties:
                 nombre: { type: string, example: Cliente Editado }
+                email: { type: string, example: nuevo@correo.cl }
                 rol: { type: string, enum: [ADMIN, VENDEDOR, CLIENTE] }
       responses:
         '200':
@@ -153,13 +268,15 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Usuario' }
-        '400': { description: Datos inválidos }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
-        '404': { description: Usuario no encontrado }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: El email ya está registrado o se dejaría el sistema sin administradores }
     delete:
       tags: [Usuarios]
-      summary: Desactivar usuario (no se borra la fila; solo ADMIN)
+      summary: Desactivar usuario (borrado lógico; solo ADMIN)
+      description: No se borra la fila, se marca activo=false y ya no puede iniciar sesión. No se puede desactivar al último administrador activo.
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -167,6 +284,217 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
-        '404': { description: Usuario no encontrado }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: Debe quedar al menos un administrador activo }
+  /usuarios/{id}/activar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Usuarios]
+      summary: Reactivar un usuario desactivado (solo ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Usuario con activo=true
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+  /productos/categorias:
+    get:
+      tags: [Productos]
+      summary: Listar categorías (público)
+      responses:
+        '200':
+          description: Categorías del catálogo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Categoria' }
+  /productos:
+    get:
+      tags: [Productos]
+      summary: Listar productos activos (público)
+      responses:
+        '200':
+          description: Catálogo ordenado por categoría
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Producto' }
+    post:
+      tags: [Productos]
+      summary: Crear producto (ADMIN o VENDEDOR)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoEntrada' }
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { description: Ya existe un producto con ese nombre }
+  /productos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Productos]
+      summary: Ver un producto (público)
+      responses:
+        '200':
+          description: Producto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    put:
+      tags: [Productos]
+      summary: Modificar producto, incluido el stock (ADMIN o VENDEDOR)
+      description: Se envían todos los campos del producto.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoEntrada' }
+      responses:
+        '200':
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: Ya existe un producto con ese nombre }
+    delete:
+      tags: [Productos]
+      summary: Desactivar producto (borrado lógico; solo ADMIN)
+      description: Deja de aparecer en el catálogo, pero se conserva para los pedidos antiguos.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'Producto con activo=false' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+  /pedidos:
+    post:
+      tags: [Pedidos]
+      summary: Crear pedido (solo CLIENTE)
+      description: |
+        El cliente se obtiene del token. El servidor calcula el precio (con descuento)
+        y descuenta el stock en una transacción: si un producto no alcanza, no se crea
+        nada y responde 409. La dirección es obligatoria solo para DESPACHO.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metodo, telefono, items]
+              properties:
+                metodo: { type: string, enum: [DESPACHO, RETIRO] }
+                direccion: { type: string, example: 'Av. Libertad 123, Viña del Mar' }
+                telefono: { type: string, description: Celular chileno, example: '+56912345678' }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [producto_id, cantidad]
+                    properties:
+                      producto_id: { type: integer, example: 12 }
+                      cantidad: { type: integer, minimum: 1, example: 2 }
+      responses:
+        '201':
+          description: Pedido creado en estado EN_PREPARACION
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoDetalle' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409':
+          description: Stock insuficiente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Stock insuficiente para "Guitarra Acústica Folk" (quedan 1)' }
+    get:
+      tags: [Pedidos]
+      summary: Listar pedidos (CLIENTE ve los suyos; VENDEDOR y ADMIN ven todos)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Pedidos, del más reciente al más antiguo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Pedido' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+  /pedidos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pedidos]
+      summary: Ver detalle de un pedido con sus productos
+      description: Un CLIENTE solo puede ver sus propios pedidos (403 si es de otro).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Pedido con sus productos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoDetalle' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+  /pedidos/{id}/estado:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Pedidos]
+      summary: Cambiar el estado de un pedido (VENDEDOR o ADMIN)
+      description: El estado solo avanza (EN_PREPARACION → DESPACHADO → ENTREGADO).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [DESPACHADO, ENTREGADO] }
+      responses:
+        '200':
+          description: Pedido actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoDetalle' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: El estado solo puede avanzar }
