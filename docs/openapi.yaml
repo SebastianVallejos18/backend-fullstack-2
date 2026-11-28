@@ -310,6 +310,7 @@ paths:
     get:
       tags: [Productos]
       summary: Listar categorías (público)
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: Categorías del catálogo
@@ -318,10 +319,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Categoria' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
   /productos:
     get:
       tags: [Productos]
       summary: Listar productos activos (público)
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: Catálogo ordenado por categoría
@@ -330,6 +333,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Producto' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
     post:
       tags: [Productos]
       summary: Crear producto (ADMIN o VENDEDOR)
@@ -355,6 +359,7 @@ paths:
     get:
       tags: [Productos]
       summary: Ver un producto (público)
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: Producto
@@ -363,6 +368,7 @@ paths:
               schema: { $ref: '#/components/schemas/Producto' }
         '400': { $ref: '#/components/responses/DatosInvalidos' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
     put:
       tags: [Productos]
       summary: Modificar producto, incluido el stock (ADMIN o VENDEDOR)

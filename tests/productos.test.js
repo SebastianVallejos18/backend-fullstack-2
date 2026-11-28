@@ -24,15 +24,22 @@ describe('Catálogo de productos', () => {
   });
   after(() => pool.end());
 
-  it('el catálogo es público y trae los 51 productos con su categoría', async () => {
-    const r = await request(app).get('/api/v1/productos');
+  it('el catálogo exige sesión: sin token responde 401', async () => {
+    const productos = await request(app).get('/api/v1/productos');
+    assert.equal(productos.status, 401);
+    const categorias = await request(app).get('/api/v1/productos/categorias');
+    assert.equal(categorias.status, 401);
+  });
+
+  it('con sesión (cualquier rol) trae los 51 productos con su categoría', async () => {
+    const r = await request(app).get('/api/v1/productos').set('Authorization', cliente);
     assert.equal(r.status, 200);
     assert.equal(r.body.length, 51);
     assert.ok(r.body[0].categoria);
   });
 
-  it('las categorías son públicas', async () => {
-    const r = await request(app).get('/api/v1/productos/categorias');
+  it('con sesión trae las 10 categorías', async () => {
+    const r = await request(app).get('/api/v1/productos/categorias').set('Authorization', cliente);
     assert.equal(r.status, 200);
     assert.equal(r.body.length, 10);
   });
@@ -70,7 +77,7 @@ describe('Catálogo de productos', () => {
     assert.equal(comoVendedor.status, 403);
     const comoAdmin = await request(app).delete('/api/v1/productos/' + idProducto).set('Authorization', admin);
     assert.equal(comoAdmin.status, 200);
-    const despues = await request(app).get('/api/v1/productos/' + idProducto);
+    const despues = await request(app).get('/api/v1/productos/' + idProducto).set('Authorization', admin);
     assert.equal(despues.status, 404);
   });
 });

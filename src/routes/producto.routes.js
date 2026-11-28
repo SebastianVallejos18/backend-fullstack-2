@@ -2,11 +2,13 @@ const router = require('express').Router();
 const { verificarToken, exigirRol } = require('../middlewares/auth.middleware');
 const c = require('../controllers/producto.controller');
 
-router.get('/', c.listarProductos);        // público: el catálogo lo ve cualquiera
-router.get('/categorias', c.listarCategorias); // público (antes de /:id para que no lo confunda con un id)
-router.get('/:id', c.obtenerProducto);     // público
-router.post('/', verificarToken, exigirRol('ADMIN', 'VENDEDOR'), c.crearProducto);
-router.put('/:id', verificarToken, exigirRol('ADMIN', 'VENDEDOR'), c.actualizarProducto);
-router.delete('/:id', verificarToken, exigirRol('ADMIN'), c.desactivarProducto);
+// Regla de seguridad del caso: todo el catálogo exige sesión (cualquier rol puede leerlo)
+router.use(verificarToken);
+router.get('/categorias', c.listarCategorias);
+router.get('/', c.listarProductos);
+router.get('/:id', c.obtenerProducto);
+router.post('/', exigirRol('ADMIN', 'VENDEDOR'), c.crearProducto);
+router.put('/:id', exigirRol('ADMIN', 'VENDEDOR'), c.actualizarProducto);
+router.delete('/:id', exigirRol('ADMIN'), c.desactivarProducto);
 
 module.exports = router;
