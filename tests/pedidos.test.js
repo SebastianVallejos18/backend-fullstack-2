@@ -98,4 +98,23 @@ describe('Pedidos (flujo principal y regla de stock)', () => {
       .send({ ...entrega, items: [{ producto_id: p1, cantidad: 1 }] });
     assert.equal(r2.status, 403);
   });
+
+  it('retiro: exige elegir una ubicación activa (400) y el pedido muestra dónde retirar', async () => {
+    const retiro = { metodo: 'RETIRO', telefono: '+56912345678', items: [{ producto_id: p1, cantidad: 1 }] };
+
+    const sinUbicacion = await request(app).post('/api/v1/pedidos').set('Authorization', ana).send(retiro);
+    assert.equal(sinUbicacion.status, 400);
+
+    const inexistente = await request(app).post('/api/v1/pedidos').set('Authorization', ana)
+      .send({ ...retiro, ubicacion_retiro_id: 999 });
+    assert.equal(inexistente.status, 400);
+
+    const { rows } = await pool.query("SELECT id FROM ubicaciones WHERE tipo = 'RETIRO' ORDER BY id LIMIT 1");
+    const r = await request(app).post('/api/v1/pedidos').set('Authorization', ana)
+      .send({ ...retiro, ubicacion_retiro_id: rows[0].id });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.retiro_nombre, 'Punto de retiro Reñaca');
+    assert.equal(typeof r.body.retiro_latitud, 'number');
+    assert.equal(r.body.direccion, null);
+  });
 });

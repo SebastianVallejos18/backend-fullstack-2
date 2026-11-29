@@ -9,18 +9,30 @@ class ErrorNegocio extends Error {
   }
 }
 
+// LEFT JOIN: los pedidos con despacho no tienen ubicación de retiro
 const SELECT_PEDIDO = `
   SELECT p.id, p.usuario_id, u.nombre AS cliente, u.email, p.metodo, p.direccion,
-         p.telefono, p.estado, p.total, p.creado_en
+         p.telefono, p.estado, p.total, p.creado_en,
+         p.ubicacion_retiro_id, r.nombre AS retiro_nombre, r.tipo AS retiro_tipo,
+         r.direccion AS retiro_direccion, r.latitud::float AS retiro_latitud, r.longitud::float AS retiro_longitud
   FROM pedidos p
-  JOIN usuarios u ON u.id = p.usuario_id`;
+  JOIN usuarios u ON u.id = p.usuario_id
+  LEFT JOIN ubicaciones r ON r.id = p.ubicacion_retiro_id`;
 
 // Crea el pedido y descuenta stock en UNA transacción:
 // si un producto falla, no queda nada a medias (ROLLBACK)
-const crear = async ({ usuarioId, metodo, direccion, telefono, items }) => {
+const crear = async ({ usuarioId, metodo, direccion, telefono, ubicacionRetiroId, items }) => {
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
+
+    if (ubicacionRetiroId) {
+      const { rows } = await cliente.query(
+        'SELECT 1 FROM ubicaciones WHERE id = $1 AND activo = TRUE',
+        [ubicacionRetiroId]
+      );
+      if (rows.length === 0) throw new ErrorNegocio(400, 'El punto de retiro no existe o no está disponible');
+    }
 
     let total = 0;
     const lineas = [];
@@ -51,9 +63,9 @@ const crear = async ({ usuarioId, metodo, direccion, telefono, items }) => {
     }
 
     const { rows } = await cliente.query(
-      `INSERT INTO pedidos (usuario_id, metodo, direccion, telefono, total)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [usuarioId, metodo, direccion, telefono, total]
+      `INSERT INTO pedidos (usuario_id, metodo, direccion, telefono, total, ubicacion_retiro_id)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [usuarioId, metodo, direccion, telefono, total, ubicacionRetiroId]
     );
     const pedidoId = rows[0].id;
 

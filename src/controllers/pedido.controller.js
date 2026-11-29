@@ -8,10 +8,13 @@ const idValido = (valor) => Number.isInteger(Number(valor)) && Number(valor) > 0
 const esPersonal = (rol) => rol === 'ADMIN' || rol === 'VENDEDOR';
 
 const validarPedido = (cuerpo) => {
-  const { metodo, direccion, telefono, items } = cuerpo ?? {};
+  const { metodo, direccion, telefono, ubicacion_retiro_id, items } = cuerpo ?? {};
   if (!METODOS.includes(metodo)) return 'metodo debe ser DESPACHO o RETIRO';
   if (metodo === 'DESPACHO' && (typeof direccion !== 'string' || direccion.trim().length < 5)) {
     return 'direccion es obligatoria para despacho (mínimo 5 caracteres)';
+  }
+  if (metodo === 'RETIRO' && (!Number.isInteger(ubicacion_retiro_id) || ubicacion_retiro_id < 1)) {
+    return 'ubicacion_retiro_id es obligatorio para retiro (elige la tienda o un punto de retiro)';
   }
   if (typeof telefono !== 'string' || !TELEFONO_RE.test(telefono.replace(/\s/g, ''))) {
     return 'telefono debe ser un celular chileno, ej: +56912345678';
@@ -31,13 +34,14 @@ const validarPedido = (cuerpo) => {
 const crearPedido = async (req, res) => {
   const error = validarPedido(req.body);
   if (error) return res.status(400).json({ error });
-  const { metodo, direccion, telefono, items } = req.body;
+  const { metodo, direccion, telefono, ubicacion_retiro_id, items } = req.body;
   try {
     const id = await repo.crear({
       usuarioId: req.usuario.id,
       metodo,
       direccion: metodo === 'DESPACHO' ? direccion.trim() : null,
       telefono: telefono.replace(/\s/g, ''),
+      ubicacionRetiroId: metodo === 'RETIRO' ? ubicacion_retiro_id : null,
       items,
     });
     res.status(201).json(await repo.buscarPorId(id));
