@@ -97,4 +97,45 @@ const cambiarEstado = async (req, res) => {
   }
 };
 
-module.exports = { crearPedido, listarPedidos, obtenerPedido, cambiarEstado };
+// ---------- Resumen de ventas por período (solo ADMIN) ----------
+
+const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AGRUPACIONES = ['dia', 'mes'];
+
+// Fecha de hoy en Chile, en formato YYYY-MM-DD
+const hoyEnChile = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' });
+
+const restarDias = (fecha, dias) => {
+  const d = new Date(fecha + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - dias);
+  return d.toISOString().slice(0, 10);
+};
+
+// Rechaza formatos raros y fechas imposibles como 2026-02-31
+const fechaValida = (texto) => {
+  if (!FECHA_RE.test(texto)) return false;
+  const d = new Date(texto + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === texto;
+};
+
+// Sin fechas: últimos 30 días. Agrupa por día (o por mes).
+const resumenVentas = async (req, res) => {
+  const hasta = req.query.hasta ?? hoyEnChile();
+  const desde = req.query.desde ?? restarDias(hasta, 29);
+  const agrupar = req.query.agrupar ?? 'dia';
+
+  if (!fechaValida(desde) || !fechaValida(hasta)) {
+    return res.status(400).json({ error: 'desde y hasta deben ser fechas válidas con formato AAAA-MM-DD' });
+  }
+  if (desde > hasta) return res.status(400).json({ error: 'desde no puede ser posterior a hasta' });
+  if (!AGRUPACIONES.includes(agrupar)) return res.status(400).json({ error: 'agrupar debe ser dia o mes' });
+
+  try {
+    res.json(await repo.resumenVentas({ desde, hasta, agrupar }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al calcular el resumen de ventas' });
+  }
+};
+
+module.exports = { crearPedido, listarPedidos, obtenerPedido, cambiarEstado, resumenVentas };

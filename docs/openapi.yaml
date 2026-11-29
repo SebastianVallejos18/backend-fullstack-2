@@ -126,6 +126,37 @@ components:
         horario: { type: string, maxLength: 100, example: 'Lun a Vie 10:00 - 18:00' }
         latitud: { type: number, minimum: -90, maximum: 90, example: -33.0469 }
         longitud: { type: number, minimum: -180, maximum: 180, example: -71.4425 }
+    ResumenVentas:
+      type: object
+      properties:
+        desde: { type: string, format: date, example: '2026-11-01' }
+        hasta: { type: string, format: date, example: '2026-11-30' }
+        agrupar: { type: string, enum: [dia, mes] }
+        totales:
+          type: object
+          properties:
+            pedidos: { type: integer, example: 12 }
+            unidades: { type: integer, example: 19 }
+            monto: { type: integer, description: Suma de los totales en pesos, example: 1450870 }
+            ticket_promedio: { type: integer, example: 120906 }
+        por_periodo:
+          type: array
+          items:
+            type: object
+            properties:
+              periodo: { type: string, example: '2026-11-28' }
+              pedidos: { type: integer, example: 3 }
+              monto: { type: integer, example: 311972 }
+        mas_vendidos:
+          type: array
+          description: Los 5 productos con más unidades vendidas en el período
+          items:
+            type: object
+            properties:
+              producto_id: { type: integer, example: 12 }
+              nombre: { type: string, example: Guitarra Acústica Folk }
+              unidades: { type: integer, example: 4 }
+              monto: { type: integer, example: 415968 }
   responses:
     NoAutorizado:
       description: Sin token, alterado o vencido
@@ -487,6 +518,27 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Pedido' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
+  /pedidos/resumen:
+    get:
+      tags: [Pedidos]
+      summary: Resumen de ventas por período (solo ADMIN)
+      description: >
+        Totales, ventas por día o por mes y los 5 productos más vendidos entre dos fechas
+        (hora de Chile, ambas incluidas). Sin fechas, usa los últimos 30 días.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date, example: '2026-11-01' } }
+        - { name: hasta, in: query, schema: { type: string, format: date, example: '2026-11-30' } }
+        - { name: agrupar, in: query, schema: { type: string, enum: [dia, mes], default: dia } }
+      responses:
+        '200':
+          description: Resumen del período
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumenVentas' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
   /pedidos/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'

@@ -113,4 +113,64 @@ const cambiarEstado = async (id, estado) => {
   return buscarPorId(id);
 };
 
-module.exports = { ErrorNegocio, crear, listar, buscarPorId, cambiarEstado };
+// ---------- Resumen de ventas (reporte del ADMIN) ----------
+
+// Las fechas se interpretan en hora de Chile: "28-11" va de 00:00 a 23:59 de Santiago
+const ZONA = "'America/Santiago'";
+const EN_RANGO = `p.creado_en >= ($1::date)::timestamp AT TIME ZONE ${ZONA}
+  AND p.creado_en < ($2::date + 1)::timestamp AT TIME ZONE ${ZONA}`;
+// Formato del periodo: viene de esta lista fija, nunca del usuario
+const FORMATOS = { dia: 'YYYY-MM-DD', mes: 'YYYY-MM' };
+
+const resumenVentas = async ({ desde, hasta, agrupar }) => {
+  const rango = [desde, hasta];
+
+  const totales = await pool.query(
+    `SELECT COUNT(*)::int AS pedidos, COALESCE(SUM(p.total), 0)::bigint AS monto
+     FROM pedidos p WHERE ${EN_RANGO}`,
+    rango
+  );
+  const unidades = await pool.query(
+    `SELECT COALESCE(SUM(d.cantidad), 0)::int AS unidades
+     FROM detalle_pedido d JOIN pedidos p ON p.id = d.pedido_id WHERE ${EN_RANGO}`,
+    rango
+  );
+  const porPeriodo = await pool.query(
+    `SELECT to_char(p.creado_en AT TIME ZONE ${ZONA}, '${FORMATOS[agrupar]}') AS periodo,
+            COUNT(*)::int AS pedidos, SUM(p.total)::bigint AS monto
+     FROM pedidos p WHERE ${EN_RANGO}
+     GROUP BY periodo ORDER BY periodo`,
+    rango
+  );
+  const masVendidos = await pool.query(
+    `SELECT d.producto_id, pr.nombre, SUM(d.cantidad)::int AS unidades,
+            SUM(d.cantidad * d.precio_unitario)::bigint AS monto
+     FROM detalle_pedido d
+     JOIN pedidos p ON p.id = d.pedido_id
+     JOIN productos pr ON pr.id = d.producto_id
+     WHERE ${EN_RANGO}
+     GROUP BY d.producto_id, pr.nombre
+     ORDER BY unidades DESC, monto DESC
+     LIMIT 5`,
+    rango
+  );
+
+  // pg devuelve los bigint como texto: se pasan a número
+  const pedidos = totales.rows[0].pedidos;
+  const monto = Number(totales.rows[0].monto);
+  return {
+    desde,
+    hasta,
+    agrupar,
+    totales: {
+      pedidos,
+      unidades: unidades.rows[0].unidades,
+      monto,
+      ticket_promedio: pedidos > 0 ? Math.round(monto / pedidos) : 0,
+    },
+    por_periodo: porPeriodo.rows.map((fila) => ({ ...fila, monto: Number(fila.monto) })),
+    mas_vendidos: masVendidos.rows.map((fila) => ({ ...fila, monto: Number(fila.monto) })),
+  };
+};
+
+module.exports = { ErrorNegocio, crear, listar, buscarPorId, cambiarEstado, resumenVentas };
