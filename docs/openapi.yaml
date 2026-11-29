@@ -91,6 +91,12 @@ components:
         estado: { type: string, enum: [EN_PREPARACION, DESPACHADO, ENTREGADO] }
         total: { type: integer, example: 207984 }
         creado_en: { type: string, format: date-time }
+        ubicacion_retiro_id: { type: integer, nullable: true, description: Solo en pedidos RETIRO, example: 2 }
+        retiro_nombre: { type: string, nullable: true, example: Punto de retiro Reñaca }
+        retiro_tipo: { type: string, nullable: true, enum: [TIENDA, RETIRO] }
+        retiro_direccion: { type: string, nullable: true, example: 'Av. Borgoño 14800, Reñaca' }
+        retiro_latitud: { type: number, nullable: true, example: -32.975 }
+        retiro_longitud: { type: number, nullable: true, example: -71.54 }
     PedidoDetalle:
       allOf:
         - $ref: '#/components/schemas/Pedido'
@@ -99,6 +105,27 @@ components:
             items:
               type: array
               items: { $ref: '#/components/schemas/ItemPedido' }
+    Ubicacion:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        nombre: { type: string, example: Sonido Vivo - Tienda }
+        tipo: { type: string, enum: [TIENDA, RETIRO] }
+        direccion: { type: string, example: 'Av. Valparaíso 650, Viña del Mar' }
+        horario: { type: string, example: 'Lun a Sáb 10:00 - 19:00' }
+        latitud: { type: number, example: -33.0245 }
+        longitud: { type: number, example: -71.555 }
+        activo: { type: boolean, example: true }
+    UbicacionEntrada:
+      type: object
+      required: [nombre, direccion, latitud, longitud]
+      properties:
+        nombre: { type: string, minLength: 3, maxLength: 100, example: Punto de retiro Quilpué }
+        tipo: { type: string, enum: [TIENDA, RETIRO], description: 'Solo al crear (en PUT se ignora). Solo puede existir una TIENDA.' }
+        direccion: { type: string, minLength: 5, maxLength: 200, example: 'Av. Los Carrera 800, Quilpué' }
+        horario: { type: string, maxLength: 100, example: 'Lun a Vie 10:00 - 18:00' }
+        latitud: { type: number, minimum: -90, maximum: 90, example: -33.0469 }
+        longitud: { type: number, minimum: -180, maximum: 180, example: -71.4425 }
   responses:
     NoAutorizado:
       description: Sin token, alterado o vencido
@@ -408,7 +435,8 @@ paths:
       description: |
         El cliente se obtiene del token. El servidor calcula el precio (con descuento)
         y descuenta el stock en una transacción: si un producto no alcanza, no se crea
-        nada y responde 409. La dirección es obligatoria solo para DESPACHO.
+        nada y responde 409. La dirección es obligatoria solo para DESPACHO;
+        para RETIRO se exige ubicacion_retiro_id (la tienda o un punto de retiro activo).
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -421,6 +449,7 @@ paths:
                 metodo: { type: string, enum: [DESPACHO, RETIRO] }
                 direccion: { type: string, example: 'Av. Libertad 123, Viña del Mar' }
                 telefono: { type: string, description: Celular chileno, example: '+56912345678' }
+                ubicacion_retiro_id: { type: integer, description: 'Obligatorio si metodo es RETIRO (id de GET /ubicaciones)', example: 2 }
                 items:
                   type: array
                   minItems: 1
@@ -504,3 +533,73 @@ paths:
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '409': { description: El estado solo puede avanzar }
+  /ubicaciones:
+    get:
+      tags: [Ubicaciones]
+      summary: Listar la tienda y los puntos de retiro del mapa (requiere sesión, cualquier rol)
+      description: La tienda física aparece primero.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Ubicaciones activas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Ubicacion' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+    post:
+      tags: [Ubicaciones]
+      summary: Agregar un punto de retiro (solo ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UbicacionEntrada' }
+      responses:
+        '201':
+          description: Ubicación creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ubicacion' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { description: Nombre repetido o ya existe la tienda física }
+  /ubicaciones/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Ubicaciones]
+      summary: Modificar dirección, horario o marcador (solo ADMIN)
+      description: El tipo no cambia. Así el administrador puede mover la tienda en el mapa.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UbicacionEntrada' }
+      responses:
+        '200':
+          description: Ubicación actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ubicacion' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: Ya existe una ubicación con ese nombre }
+    delete:
+      tags: [Ubicaciones]
+      summary: Desactivar un punto de retiro (borrado lógico; solo ADMIN)
+      description: La tienda física no se puede desactivar (409).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'Ubicación con activo=false' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: La tienda física no se puede desactivar }
