@@ -79,11 +79,19 @@ describe('Pedidos (flujo principal y regla de stock)', () => {
     assert.equal(r.status, 403);
   });
 
-  it('UPDATE: el vendedor avanza el estado y no puede retrocederlo (409)', async () => {
+   it('UPDATE: sin pago aprobado no se puede avanzar (409); pagado, avanza y no retrocede (409)', async () => {
+    const sinPagar = await request(app).patch(`/api/v1/pedidos/${idPedidoAna}/estado`)
+      .set('Authorization', vendedor).send({ estado: 'DESPACHADO' });
+    assert.equal(sinPagar.status, 409);
+
+    await pool.query("UPDATE pedidos SET estado_pago = 'APROBADO' WHERE id = $1", [idPedidoAna]);
+
+   
     const avanzar = await request(app).patch(`/api/v1/pedidos/${idPedidoAna}/estado`)
       .set('Authorization', vendedor).send({ estado: 'DESPACHADO' });
     assert.equal(avanzar.status, 200);
     assert.equal(avanzar.body.estado, 'DESPACHADO');
+
 
     const retroceder = await request(app).patch(`/api/v1/pedidos/${idPedidoAna}/estado`)
       .set('Authorization', vendedor).send({ estado: 'EN_PREPARACION' });

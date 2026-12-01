@@ -4,9 +4,9 @@ const { app, pool, request, prepararBase, crearUsuario, token } = require('./hel
 
 // Inserta un pedido con fecha fija (hora de Chile) para probar los rangos y la agrupación
 async function pedidoEnFecha(usuarioId, productoId, cantidad, precio, fechaChile) {
-  const { rows } = await pool.query(
-    `INSERT INTO pedidos (usuario_id, metodo, direccion, telefono, total, creado_en)
-     VALUES ($1, 'DESPACHO', 'Av. Libertad 123', '+56912345678', $2, ($3::timestamp AT TIME ZONE 'America/Santiago'))
+    const { rows } = await pool.query(
+    `INSERT INTO pedidos (usuario_id, metodo, direccion, telefono, total, estado_pago, creado_en)
+     VALUES ($1, 'DESPACHO', 'Av. Libertad 123', '+56912345678', $2, 'APROBADO', ($3::timestamp AT TIME ZONE 'America/Santiago'))
      RETURNING id`,
     [usuarioId, cantidad * precio, fechaChile]
   );

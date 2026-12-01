@@ -20,7 +20,7 @@ if (!process.env.DB_NAME.endsWith('_test')) {
 // Borra todas las tablas y las crea de nuevo con los mismos scripts SQL del proyecto
 async function prepararBase() {
   await pool.query('DROP TABLE IF EXISTS ubicaciones, detalle_pedido, pedidos, productos, categorias, usuarios CASCADE');
-  const scripts = ['usuarios.sql', 'productos.sql', 'categorias_y_catalogo.sql', 'catalogo_inicial.sql', 'pedidos.sql', 'ubicaciones.sql', 'pedidos_retiro.sql'];
+  const scripts = ['usuarios.sql', 'productos.sql', 'categorias_y_catalogo.sql', 'catalogo_inicial.sql', 'pedidos.sql', 'ubicaciones.sql', 'pedidos_retiro.sql','pagos.sql'];
   for (const archivo of scripts) {
     await pool.query(fs.readFileSync(path.join(__dirname, '..', 'sql', archivo), 'utf8'));
   }

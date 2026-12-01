@@ -87,6 +87,9 @@ const cambiarEstado = async (req, res) => {
   try {
     const pedido = await repo.buscarPorId(Number(req.params.id));
     if (!pedido) return res.status(404).json({ error: 'Pedido no encontrado' });
+    if (pedido.estado_pago !== 'APROBADO') {
+      return res.status(409).json({ error: 'El pedido no tiene el pago aprobado: no se puede avanzar su estado' });
+    }
     if (ESTADOS.indexOf(estado) <= ESTADOS.indexOf(pedido.estado)) {
       return res.status(409).json({ error: `El pedido está ${pedido.estado}: el estado solo puede avanzar` });
     }

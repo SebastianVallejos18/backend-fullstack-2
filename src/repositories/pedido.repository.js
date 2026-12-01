@@ -12,7 +12,7 @@ class ErrorNegocio extends Error {
 // LEFT JOIN: los pedidos con despacho no tienen ubicación de retiro
 const SELECT_PEDIDO = `
   SELECT p.id, p.usuario_id, u.nombre AS cliente, u.email, p.metodo, p.direccion,
-         p.telefono, p.estado, p.total, p.creado_en,
+         p.telefono, p.estado, p.estado_pago,  p.total, p.creado_en, 
          p.ubicacion_retiro_id, r.nombre AS retiro_nombre, r.tipo AS retiro_tipo,
          r.direccion AS retiro_direccion, r.latitud::float AS retiro_latitud, r.longitud::float AS retiro_longitud
   FROM pedidos p
@@ -112,13 +112,65 @@ const cambiarEstado = async (id, estado) => {
   await pool.query('UPDATE pedidos SET estado = $2 WHERE id = $1', [id, estado]);
   return buscarPorId(id);
 };
+// Registra el resultado del pago en UNA transacción.
+// - aprobado: el pedido queda pagado y sigue su curso (EN_PREPARACION).
+// - rechazado: el pedido se ANULA y el stock que se había descontado vuelve.
+// Solo actúa si el pago seguía PENDIENTE: si llega dos veces el mismo aviso,
+// no devuelve el stock dos veces.
+// ---------- Pago con Mercado Pago ----------
+// Guarda el id del cobro creado en Mercado Pago (la "preferencia")
+const guardarPreferencia = async (pedidoId, preferenciaId) => {
+  await pool.query('UPDATE pedidos SET mp_preferencia_id = $2 WHERE id = $1', [pedidoId, preferenciaId]);
+};
+
+
+const registrarResultadoPago = async (pedidoId, { aprobado, mpPagoId }) => {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    // FOR UPDATE bloquea la fila: dos confirmaciones simultáneas no se pisan
+    const { rows } = await cliente.query(
+      'SELECT estado_pago FROM pedidos WHERE id = $1 FOR UPDATE',
+      [pedidoId]
+    );
+    if (rows[0] && rows[0].estado_pago === 'PENDIENTE') {
+      if (aprobado) {
+        await cliente.query(
+          "UPDATE pedidos SET estado_pago = 'APROBADO', mp_pago_id = $2 WHERE id = $1",
+          [pedidoId, mpPagoId]
+        );
+      } else {
+        await cliente.query(
+          "UPDATE pedidos SET estado_pago = 'RECHAZADO', estado = 'ANULADO', mp_pago_id = $2 WHERE id = $1",
+          [pedidoId, mpPagoId]
+        );
+        // Devuelve al stock las unidades de cada producto del pedido
+        await cliente.query(
+          `UPDATE productos SET stock = productos.stock + d.cantidad
+           FROM detalle_pedido d
+           WHERE d.pedido_id = $1 AND productos.id = d.producto_id`,
+          [pedidoId]
+        );
+      }
+    }
+    await cliente.query('COMMIT');
+  } catch (err) {
+    await cliente.query('ROLLBACK');
+    throw err;
+  } finally {
+    cliente.release();
+  }
+  return buscarPorId(pedidoId);
+};
 
 // ---------- Resumen de ventas (reporte del ADMIN) ----------
 
 // Las fechas se interpretan en hora de Chile: "28-11" va de 00:00 a 23:59 de Santiago
 const ZONA = "'America/Santiago'";
+// Solo cuentan como venta los pedidos con el pago APROBADO
 const EN_RANGO = `p.creado_en >= ($1::date)::timestamp AT TIME ZONE ${ZONA}
-  AND p.creado_en < ($2::date + 1)::timestamp AT TIME ZONE ${ZONA}`;
+  AND p.creado_en < ($2::date + 1)::timestamp AT TIME ZONE ${ZONA}
+  AND p.estado_pago = 'APROBADO'`;
 // Formato del periodo: viene de esta lista fija, nunca del usuario
 const FORMATOS = { dia: 'YYYY-MM-DD', mes: 'YYYY-MM' };
 
@@ -173,4 +225,7 @@ const resumenVentas = async ({ desde, hasta, agrupar }) => {
   };
 };
 
-module.exports = { ErrorNegocio, crear, listar, buscarPorId, cambiarEstado, resumenVentas };
+module.exports = {
+  ErrorNegocio, crear, listar, buscarPorId, cambiarEstado, resumenVentas,
+  guardarPreferencia, registrarResultadoPago,
+};
