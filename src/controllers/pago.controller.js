@@ -36,7 +36,7 @@ const crearPreferencia = async (req, res) => {
         // Así, cuando vuelva el pago, sabemos a qué pedido corresponde
         external_reference: String(pedido.id),
         back_urls: { success: urlRetorno, failure: urlRetorno, pending: urlRetorno },
-        auto_return: 'approved',
+        ...(urlRetorno.startsWith('https://') ? { auto_return: 'approved' } : {}),
       },
     });
 
@@ -64,28 +64,64 @@ const confirmarPago = async (req, res) => {
     return res.status(502).json({ error: 'No se pudo consultar el pago en Mercado Pago' });
   }
 
-  try {
+   try {
     const pedido = await repo.buscarPorId(Number(pago.external_reference));
     if (!pedido) return res.status(404).json({ error: 'El pago no corresponde a ningún pedido' });
     if (!puedeOperar(req.usuario, pedido)) return res.status(403).json({ error: 'Permiso insuficiente' });
-    // El monto pagado debe ser exactamente el total que calculó el servidor
-    if (Number(pago.transaction_amount) !== pedido.total) {
-      return res.status(409).json({ error: 'El monto pagado no coincide con el total del pedido' });
-    }
-
-    // approved = pagado; rechazado/cancelado = se anula; pending/in_process = sigue pendiente
-    if (pago.status === 'approved' || ESTADOS_RECHAZO.includes(pago.status)) {
-      const actualizado = await repo.registrarResultadoPago(pedido.id, {
-        aprobado: pago.status === 'approved',
-        mpPagoId: String(pago.id),
-      });
-      return res.json(actualizado);
-    }
-    res.json(pedido);
+    await aplicarPago(res, pedido, pago);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Error al registrar el pago' });
   }
 };
 
-module.exports = { crearPreferencia, confirmarPago };
+// Revisa el pago contra el pedido y lo registra (lo usan confirmar y verificar)
+const aplicarPago = async (res, pedido, pago) => {
+  // El monto pagado debe ser exactamente el total que calculó el servidor
+  if (Number(pago.transaction_amount) !== pedido.total) {
+    return res.status(409).json({ error: 'El monto pagado no coincide con el total del pedido' });
+  }
+  // approved = pagado; rechazado/cancelado = se anula; pending/in_process = sigue pendiente
+  if (pago.status === 'approved' || ESTADOS_RECHAZO.includes(pago.status)) {
+    const actualizado = await repo.registrarResultadoPago(pedido.id, {
+      aprobado: pago.status === 'approved',
+      mpPagoId: String(pago.id),
+    });
+    return res.json(actualizado);
+  }
+  res.json(pedido);
+};
+
+// POST /pagos/verificar  { pedido_id }
+// Si el cliente no volvió a la tienda después de pagar (sin payment_id en la URL),
+// se buscan en Mercado Pago los pagos hechos para ese pedido (external_reference).
+const verificarPago = async (req, res) => {
+  const { pedido_id } = req.body ?? {};
+  if (!idValido(pedido_id)) return res.status(400).json({ error: 'pedido_id inválido' });
+  try {
+    const pedido = await repo.buscarPorId(Number(pedido_id));
+    if (!pedido) return res.status(404).json({ error: 'Pedido no encontrado' });
+    if (!puedeOperar(req.usuario, pedido)) return res.status(403).json({ error: 'Permiso insuficiente' });
+    if (pedido.estado_pago !== 'PENDIENTE') return res.json(pedido); // ya se registró antes
+
+    let pagos;
+    try {
+      const respuesta = await mp.pagos.search({
+        options: { external_reference: String(pedido.id), sort: 'date_created', criteria: 'desc' },
+      });
+      pagos = respuesta.results ?? [];
+    } catch (err) {
+      console.error(err);
+      return res.status(502).json({ error: 'No se pudo consultar el pago en Mercado Pago' });
+    }
+
+    // Si hay uno aprobado, ese manda; si no, el intento más reciente
+    const pago = pagos.find((p) => p.status === 'approved') ?? pagos[0];
+    if (!pago) return res.json(pedido); // todavía no hay pagos: sigue pendiente
+    await aplicarPago(res, pedido, pago);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al verificar el pago' });
+  }
+};
+module.exports = { crearPreferencia, confirmarPago, verificarPago };

@@ -13,6 +13,9 @@ mp.preferencias.create = async ({ body }) => {
 let pagoFalso;
 mp.pagos.get = async () => pagoFalso;
 
+let pagosBuscados = [];
+mp.pagos.search = async () => ({ results: pagosBuscados });
+
 describe('Pago con Mercado Pago (Checkout Pro)', () => {
   let ana;
   let beto;
@@ -110,6 +113,27 @@ describe('Pago con Mercado Pago (Checkout Pro)', () => {
       .set('Authorization', vendedor).send({ estado: 'DESPACHADO' });
     assert.equal(despachar.status, 409);
   });
+
+  it('verificar: sin volver a la tienda, busca el pago del pedido en Mercado Pago y lo registra', async () => {
+    const pedido = await comprar(1);
+    pagosBuscados = [];
+    const sinPagos = await request(app).post('/api/v1/pagos/verificar').set('Authorization', ana).send({ pedido_id: pedido.id });
+    assert.equal(sinPagos.status, 200);
+    assert.equal(sinPagos.body.estado_pago, 'PENDIENTE');
+
+    // Un intento rechazado y luego uno aprobado: manda el aprobado
+    pagosBuscados = [
+      { id: 9007, status: 'rejected', external_reference: String(pedido.id), transaction_amount: pedido.total },
+      { id: 9006, status: 'approved', external_reference: String(pedido.id), transaction_amount: pedido.total },
+    ];
+    const r = await request(app).post('/api/v1/pagos/verificar').set('Authorization', ana).send({ pedido_id: pedido.id });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.estado_pago, 'APROBADO');
+
+    const ajeno = await request(app).post('/api/v1/pagos/verificar').set('Authorization', beto).send({ pedido_id: pedido.id });
+    assert.equal(ajeno.status, 403);
+  });
+
 
   it('monto distinto al total (409), pago de otro cliente (403) y pago_id inválido (400)', async () => {
     const pedido = await comprar(1);
