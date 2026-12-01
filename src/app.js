@@ -11,6 +11,7 @@ const usuarioRoutes = require('./routes/usuario.routes');
 const productoRoutes = require('./routes/producto.routes');
 const pedidoRoutes = require('./routes/pedido.routes');
 const ubicacionRoutes = require('./routes/ubicacion.routes');
+const pagoRoutes = require('./routes/pago.routes');
 const openapi = YAML.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'openapi.yaml'), 'utf8'));
 
 const app = express();
@@ -25,6 +26,7 @@ app.use('/api/v1/usuarios', usuarioRoutes);
 app.use('/api/v1/productos', productoRoutes);
 app.use('/api/v1/pedidos', pedidoRoutes);
 app.use('/api/v1/ubicaciones', ubicacionRoutes);
+app.use('/api/v1/pagos', pagoRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 
