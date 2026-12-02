@@ -88,7 +88,8 @@ components:
         metodo: { type: string, enum: [DESPACHO, RETIRO] }
         direccion: { type: string, nullable: true, example: 'Av. Libertad 123, Viña del Mar' }
         telefono: { type: string, example: '+56912345678' }
-        estado: { type: string, enum: [EN_PREPARACION, DESPACHADO, ENTREGADO] }
+        estado: { type: string, enum: [EN_PREPARACION, DESPACHADO, ENTREGADO, ANULADO], description: ANULADO cuando se rechaza el pago }
+        estado_pago: { type: string, enum: [PENDIENTE, APROBADO, RECHAZADO], description: Estado del pago con Mercado Pago, example: APROBADO }
         total: { type: integer, example: 207984 }
         creado_en: { type: string, format: date-time }
         ubicacion_retiro_id: { type: integer, nullable: true, description: Solo en pedidos RETIRO, example: 2 }
@@ -563,7 +564,7 @@ paths:
     patch:
       tags: [Pedidos]
       summary: Cambiar el estado de un pedido (VENDEDOR o ADMIN)
-      description: El estado solo avanza (EN_PREPARACION → DESPACHADO → ENTREGADO).
+      description: El estado solo avanza (EN_PREPARACION → DESPACHADO → ENTREGADO) y solo si el pago está APROBADO.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -584,7 +585,103 @@ paths:
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
-        '409': { description: El estado solo puede avanzar }
+        '409': { description: El estado solo puede avanzar, o el pedido no tiene el pago aprobado }
+  /pagos/preferencia:
+    post:
+      tags: [Pagos]
+      summary: Crear el cobro de un pedido en Mercado Pago (CLIENTE dueño o ADMIN)
+      description: |
+        Crea una preferencia de Checkout Pro con los productos y precios **guardados en el pedido**
+        (el navegador no envía montos). Devuelve `init_point`, el link al que el front redirige para pagar.
+        Al terminar, Mercado Pago vuelve a `/pago/resultado?payment_id=...` del front.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pedido_id]
+              properties:
+                pedido_id: { type: integer, example: 15 }
+      responses:
+        '201':
+          description: Cobro creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preferencia_id: { type: string, example: 123456789-abcd-1234-efgh-1234567890ab }
+                  init_point: { type: string, example: 'https://www.mercadopago.cl/checkout/v1/redirect?pref_id=123456789-abcd' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: El pedido ya fue pagado o anulado }
+        '502': { description: Mercado Pago no respondió }
+  /pagos/confirmar:
+    post:
+      tags: [Pagos]
+      summary: Confirmar el resultado de un pago (CLIENTE dueño o ADMIN)
+      description: |
+        El servidor consulta el pago **directamente a Mercado Pago** (no confía en el navegador)
+        y verifica que el monto coincida con el total del pedido.
+        - `approved` → el pedido queda con `estado_pago` APROBADO.
+        - `rejected` / `cancelled` → RECHAZADO, el pedido pasa a ANULADO y el stock se devuelve (una sola vez).
+        - `pending` / `in_process` → sigue PENDIENTE.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pago_id]
+              properties:
+                pago_id: { type: integer, description: payment_id que Mercado Pago agrega a la URL de retorno, example: 1325012345 }
+      responses:
+        '200':
+          description: Pedido con el estado del pago actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoDetalle' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { description: El pago no existe en Mercado Pago o no corresponde a ningún pedido }
+        '409': { description: El monto pagado no coincide con el total del pedido }
+        '502': { description: Mercado Pago no respondió }
+  /pagos/verificar:
+    post:
+      tags: [Pagos]
+      summary: Verificar el pago de un pedido pendiente (CLIENTE dueño o ADMIN)
+      description: |
+        Para cuando el cliente pagó pero no volvió a la tienda (sin `payment_id`).
+        El servidor busca en Mercado Pago los pagos del pedido (`external_reference` = id del pedido):
+        si hay uno aprobado lo registra; si no, usa el intento más reciente. Sin pagos, el pedido sigue PENDIENTE.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pedido_id]
+              properties:
+                pedido_id: { type: integer, example: 15 }
+      responses:
+        '200':
+          description: Pedido con el estado del pago actualizado (o sin cambios si aún no hay pago)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoDetalle' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: El monto pagado no coincide con el total del pedido }
+        '502': { description: Mercado Pago no respondió }
   /ubicaciones:
     get:
       tags: [Ubicaciones]
