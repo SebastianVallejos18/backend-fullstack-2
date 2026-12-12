@@ -564,6 +564,37 @@ paths:
         '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
+  /pedidos/estados:
+    get:
+      tags: [Pedidos]
+      summary: Pedidos por estado de entrega y de pago (solo ADMIN)
+      description: >
+        Cuenta todos los pedidos del período (pagados o no) por estado de entrega y por estado de pago.
+        Los estados sin pedidos aparecen con 0. Sin fechas, usa los últimos 30 días (hora de Chile).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date, example: '2026-11-01' } }
+        - { name: hasta, in: query, schema: { type: string, format: date, example: '2026-11-30' } }
+      responses:
+        '200':
+          description: Pedidos por estado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  desde: { type: string, format: date }
+                  hasta: { type: string, format: date }
+                  total_pedidos: { type: integer, example: 15 }
+                  por_estado:
+                    type: array
+                    items: { type: object, properties: { estado: { type: string }, pedidos: { type: integer }, monto: { type: integer } } }
+                  por_pago:
+                    type: array
+                    items: { type: object, properties: { estado: { type: string }, pedidos: { type: integer }, monto: { type: integer } } }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
   /pedidos/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'

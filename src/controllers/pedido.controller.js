@@ -121,16 +121,22 @@ const fechaValida = (texto) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === texto;
 };
 
+// Lee desde/hasta de la URL (sin fechas: últimos 30 días). Devuelve el error a mostrar, si hay.
+const leerRango = (query) => {
+  const hasta = query.hasta ?? hoyEnChile();
+  const desde = query.desde ?? restarDias(hasta, 29);
+  if (!fechaValida(desde) || !fechaValida(hasta)) {
+    return { error: 'desde y hasta deben ser fechas válidas con formato AAAA-MM-DD' };
+  }
+  if (desde > hasta) return { error: 'desde no puede ser posterior a hasta' };
+  return { desde, hasta };
+};
+
 // Sin fechas: últimos 30 días. Agrupa por día (o por mes).
 const resumenVentas = async (req, res) => {
-  const hasta = req.query.hasta ?? hoyEnChile();
-  const desde = req.query.desde ?? restarDias(hasta, 29);
+  const { desde, hasta, error } = leerRango(req.query);
+  if (error) return res.status(400).json({ error });
   const agrupar = req.query.agrupar ?? 'dia';
-
-  if (!fechaValida(desde) || !fechaValida(hasta)) {
-    return res.status(400).json({ error: 'desde y hasta deben ser fechas válidas con formato AAAA-MM-DD' });
-  }
-  if (desde > hasta) return res.status(400).json({ error: 'desde no puede ser posterior a hasta' });
   if (!AGRUPACIONES.includes(agrupar)) return res.status(400).json({ error: 'agrupar debe ser dia o mes' });
 
   try {
@@ -141,4 +147,16 @@ const resumenVentas = async (req, res) => {
   }
 };
 
-module.exports = { crearPedido, listarPedidos, obtenerPedido, cambiarEstado, resumenVentas };
+// GET /pedidos/estados: cuántos pedidos hay en cada estado (entrega y pago) en el período
+const resumenEstados = async (req, res) => {
+  const { desde, hasta, error } = leerRango(req.query);
+  if (error) return res.status(400).json({ error });
+  try {
+    res.json(await repo.resumenEstados({ desde, hasta }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al calcular los pedidos por estado' });
+  }
+};
+
+module.exports = { crearPedido, listarPedidos, obtenerPedido, cambiarEstado, resumenVentas, resumenEstados };

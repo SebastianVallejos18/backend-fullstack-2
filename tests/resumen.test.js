@@ -87,4 +87,36 @@ describe('Resumen de ventas por período (solo ADMIN)', () => {
       assert.equal(r.status, 400, consulta);
     }
   });
+
+  it('pedidos por estado: cuenta todos los pedidos del período por estado de entrega y de pago', async () => {
+    // Además de los 3 pedidos pagados de enero y febrero, uno pendiente y uno anulado en febrero
+    const { rows } = await pool.query("SELECT id FROM usuarios WHERE email = 'cliente@prueba.cl'");
+    await pool.query(
+      `INSERT INTO pedidos (usuario_id, metodo, direccion, telefono, total, estado, estado_pago, creado_en) VALUES
+       ($1, 'DESPACHO', 'Av. 1', '+56912345678', 7000, 'EN_PREPARACION', 'PENDIENTE', '2026-02-10 12:00-03'),
+       ($1, 'DESPACHO', 'Av. 1', '+56912345678', 9000, 'ANULADO', 'RECHAZADO', '2026-02-11 12:00-03')`,
+      [rows[0].id]
+    );
+
+    const r = await request(app).get('/api/v1/pedidos/estados?desde=2026-01-01&hasta=2026-02-28').set('Authorization', admin);
+
+    assert.equal(r.status, 200);
+    assert.equal(r.body.total_pedidos, 5);
+    // Siempre vienen los 4 estados de entrega y los 3 de pago, aunque alguno tenga 0
+    assert.deepEqual(r.body.por_estado.map((f) => [f.estado, f.pedidos]),
+      [['EN_PREPARACION', 4], ['DESPACHADO', 0], ['ENTREGADO', 0], ['ANULADO', 1]]);
+    assert.deepEqual(r.body.por_pago.map((f) => [f.estado, f.pedidos]),
+      [['PENDIENTE', 1], ['APROBADO', 3], ['RECHAZADO', 1]]);
+    assert.equal(r.body.por_pago.find((f) => f.estado === 'APROBADO').monto, 100000);
+  });
+
+  it('pedidos por estado: solo ADMIN (403) y fechas inválidas (400)', async () => {
+    assert.equal((await request(app).get('/api/v1/pedidos/estados').set('Authorization', vendedor)).status, 403);
+    assert.equal((await request(app).get('/api/v1/pedidos/estados').set('Authorization', cliente)).status, 403);
+    assert.equal((await request(app).get('/api/v1/pedidos/estados?desde=2026-02-31').set('Authorization', admin)).status, 400);
+    // Sin fechas usa los últimos 30 días
+    const r = await request(app).get('/api/v1/pedidos/estados').set('Authorization', admin);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.por_estado.length, 4);
+  });
 });

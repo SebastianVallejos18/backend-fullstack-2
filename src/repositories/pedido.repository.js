@@ -167,9 +167,10 @@ const registrarResultadoPago = async (pedidoId, { aprobado, mpPagoId }) => {
 
 // Las fechas se interpretan en hora de Chile: "28-11" va de 00:00 a 23:59 de Santiago
 const ZONA = "'America/Santiago'";
+const RANGO_FECHAS = `p.creado_en >= ($1::date)::timestamp AT TIME ZONE ${ZONA}
+  AND p.creado_en < ($2::date + 1)::timestamp AT TIME ZONE ${ZONA}`;
 // Solo cuentan como venta los pedidos con el pago APROBADO
-const EN_RANGO = `p.creado_en >= ($1::date)::timestamp AT TIME ZONE ${ZONA}
-  AND p.creado_en < ($2::date + 1)::timestamp AT TIME ZONE ${ZONA}
+const EN_RANGO = `${RANGO_FECHAS}
   AND p.estado_pago = 'APROBADO'`;
 // Formato del periodo: viene de esta lista fija, nunca del usuario
 const FORMATOS = { dia: 'YYYY-MM-DD', mes: 'YYYY-MM' };
@@ -225,7 +226,39 @@ const resumenVentas = async ({ desde, hasta, agrupar }) => {
   };
 };
 
+// ---------- Pedidos por estado (reporte y panel del ADMIN) ----------
+// Cuenta TODOS los pedidos del período (pagados o no) por estado de entrega y por estado de pago.
+// Los estados sin pedidos aparecen igual, con 0, para que el reporte siempre muestre la lista completa.
+const ESTADOS_ENTREGA = ['EN_PREPARACION', 'DESPACHADO', 'ENTREGADO', 'ANULADO'];
+const ESTADOS_PAGO = ['PENDIENTE', 'APROBADO', 'RECHAZADO'];
+
+const contarPor = async (columna, estados, rango) => {
+  // columna viene de este archivo ('estado' o 'estado_pago'), nunca del usuario
+  const { rows } = await pool.query(
+    `SELECT p.${columna} AS estado, COUNT(*)::int AS pedidos, COALESCE(SUM(p.total), 0)::bigint AS monto
+     FROM pedidos p WHERE ${RANGO_FECHAS} GROUP BY p.${columna}`,
+    rango
+  );
+  return estados.map((estado) => {
+    const fila = rows.find((r) => r.estado === estado);
+    return { estado, pedidos: fila ? fila.pedidos : 0, monto: fila ? Number(fila.monto) : 0 };
+  });
+};
+
+const resumenEstados = async ({ desde, hasta }) => {
+  const rango = [desde, hasta];
+  const porEstado = await contarPor('estado', ESTADOS_ENTREGA, rango);
+  const porPago = await contarPor('estado_pago', ESTADOS_PAGO, rango);
+  return {
+    desde,
+    hasta,
+    total_pedidos: porEstado.reduce((suma, fila) => suma + fila.pedidos, 0),
+    por_estado: porEstado,
+    por_pago: porPago,
+  };
+};
+
 module.exports = {
-  ErrorNegocio, crear, listar, buscarPorId, cambiarEstado, resumenVentas,
+  ErrorNegocio, crear, listar, buscarPorId, cambiarEstado, resumenVentas, resumenEstados,
   guardarPreferencia, registrarResultadoPago,
 };
