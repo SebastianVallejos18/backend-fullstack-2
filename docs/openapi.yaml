@@ -49,10 +49,14 @@ components:
       type: object
       properties:
         id: { type: integer, example: 12 }
+        codigo: { type: string, nullable: true, example: GA001 }
         nombre: { type: string, example: Guitarra Acústica Folk }
+        marca: { type: string, nullable: true, example: Yamaha }
+        modelo: { type: string, nullable: true, example: F310 }
         descripcion: { type: string, example: 'Tapa de abeto, aros y fondo de meranti.' }
         precio: { type: integer, description: Precio en pesos chilenos, example: 129990 }
-        stock: { type: integer, example: 10 }
+        stock: { type: integer, example: 8 }
+        stock_minimo: { type: integer, description: 'Con stock <= stock_minimo el producto es crítico', example: 3 }
         imagen: { type: string, example: /guitarra.jpeg }
         descuento: { type: integer, description: Porcentaje de descuento (0 a 90), example: 20 }
         activo: { type: boolean, example: true }
@@ -63,10 +67,14 @@ components:
       type: object
       required: [nombre, precio, stock, categoria_id]
       properties:
+        codigo: { type: string, maxLength: 10, description: Único (letras, números o guiones), example: UK001 }
         nombre: { type: string, minLength: 2, maxLength: 100, example: Ukelele Soprano }
+        marca: { type: string, maxLength: 60, example: Kala }
+        modelo: { type: string, maxLength: 60, example: KA-15S }
         descripcion: { type: string, example: 'Caoba, cuerdas de nylon.' }
         precio: { type: integer, minimum: 0, example: 49990 }
         stock: { type: integer, minimum: 0, example: 5 }
+        stock_minimo: { type: integer, minimum: 0, default: 3, example: 3 }
         imagen: { type: string, example: /guitarra.jpeg }
         descuento: { type: integer, minimum: 0, maximum: 90, example: 0 }
         categoria_id: { type: integer, example: 1 }
@@ -411,7 +419,23 @@ paths:
         '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
-        '409': { description: Ya existe un producto con ese nombre }
+        '409': { description: Ya existe un producto con ese nombre o código }
+  /productos/criticos:
+    get:
+      tags: [Productos]
+      summary: Stock crítico (VENDEDOR o ADMIN)
+      description: Productos activos con stock menor o igual a su stock mínimo, calculado en la base. Los de menor stock primero.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Productos en stock crítico
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Producto' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
   /productos/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -448,7 +472,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
-        '409': { description: Ya existe un producto con ese nombre }
+        '409': { description: Ya existe un producto con ese nombre o código }
     delete:
       tags: [Productos]
       summary: Desactivar producto (borrado lógico; solo ADMIN)
@@ -739,7 +763,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
-        '409': { description: Ya existe una ubicación con ese nombre }
+        '409': { description: Ya existe una ubicación con ese nombre o código }
     delete:
       tags: [Ubicaciones]
       summary: Desactivar un punto de retiro (borrado lógico; solo ADMIN)

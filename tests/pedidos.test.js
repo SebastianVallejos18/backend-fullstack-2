@@ -14,6 +14,7 @@ describe('Pedidos (flujo principal y regla de stock)', () => {
 
   before(async () => {
     await prepararBase();
+    await pool.query('UPDATE productos SET stock = 10'); // Stock parejo (10) para que las cuentas de estas pruebas no dependan del stock real del Excel
     await crearUsuario('Ana', 'ana@prueba.cl', 'CLIENTE');
     await crearUsuario('Beto', 'beto@prueba.cl', 'CLIENTE');
     await crearUsuario('Vendedor', 'vendedor@prueba.cl', 'VENDEDOR');
