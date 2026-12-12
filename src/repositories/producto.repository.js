@@ -55,12 +55,12 @@ const desactivar = async (id) => {
 };
 
 const listarCategorias = async () => {
-  const { rows } = await pool.query('SELECT id, slug, titulo FROM categorias ORDER BY id');
+  const { rows } = await pool.query('SELECT id, slug, titulo FROM categorias WHERE activo = TRUE ORDER BY id');
   return rows;
 };
 
 const existeCategoria = async (id) => {
-  const { rows } = await pool.query('SELECT 1 FROM categorias WHERE id = $1', [id]);
+  const { rows } = await pool.query('SELECT 1 FROM categorias WHERE id = $1 AND activo = TRUE', [id]);
   return rows.length > 0;
 };
 

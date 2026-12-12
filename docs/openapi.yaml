@@ -45,6 +45,8 @@ components:
         id: { type: integer, example: 1 }
         slug: { type: string, example: guitarras-acusticas }
         titulo: { type: string, example: Guitarras Acústicas }
+        activo: { type: boolean, example: true }
+        productos: { type: integer, description: Productos activos de la categoría, example: 5 }
     Producto:
       type: object
       properties:
@@ -441,6 +443,101 @@ paths:
               schema: { $ref: '#/components/schemas/Usuario' }
         '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+  /categorias:
+    get:
+      tags: [Categorías]
+      summary: Listar categorías (con sesión, cualquier rol)
+      description: Solo las activas. El personal puede pedir también las desactivadas con ?todas=true.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: todas, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Categoria' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+    post:
+      tags: [Categorías]
+      summary: Crear categoría (VENDEDOR o ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo]
+              properties:
+                titulo: { type: string, minLength: 3, maxLength: 100, description: El slug se genera solo a partir del título, example: Ukeleles }
+      responses:
+        '201':
+          description: Categoría creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { description: Ya existe una categoría con ese nombre }
+  /categorias/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Categorías]
+      summary: Renombrar categoría (VENDEDOR o ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo]
+              properties:
+                titulo: { type: string, minLength: 3, maxLength: 100, description: El slug se genera solo a partir del título, example: Ukeleles }
+      responses:
+        '200':
+          description: Categoría actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: Ya existe una categoría con ese nombre }
+    delete:
+      tags: [Categorías]
+      summary: Desactivar categoría (solo ADMIN, borrado lógico)
+      description: Regla de negocio, no se desactiva una categoría que aún tiene productos activos (409).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Categoría desactivada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: La categoría tiene productos activos }
+  /categorias/{id}/activar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Categorías]
+      summary: Reactivar categoría (solo ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Categoría activa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
   /productos/categorias:
