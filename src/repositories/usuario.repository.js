@@ -61,6 +61,34 @@ const contarAdminsActivos = async () => {
   return rows[0].total;
 };
 
+// ---------- Perfil (cada usuario edita sus propios datos) ----------
+const COLUMNAS_PERFIL = 'id, nombre, email, rol, telefono, direccion, creado_en';
+
+const obtenerPerfil = async (id) => {
+  const { rows } = await pool.query(`SELECT ${COLUMNAS_PERFIL} FROM usuarios WHERE id = $1 AND activo = TRUE`, [id]);
+  return rows[0];
+};
+
+// El rol no se toca aquí: el perfil solo cambia datos personales
+const actualizarPerfil = async (id, { nombre, email, telefono, direccion }) => {
+  const { rows } = await pool.query(
+    `UPDATE usuarios SET nombre = $2, email = $3, telefono = $4, direccion = $5
+     WHERE id = $1 AND activo = TRUE RETURNING ${COLUMNAS_PERFIL}`,
+    [id, nombre, email, telefono, direccion]
+  );
+  return rows[0];
+};
+
+const obtenerHash = async (id) => {
+  const { rows } = await pool.query('SELECT password_hash FROM usuarios WHERE id = $1', [id]);
+  return rows[0]?.password_hash;
+};
+
+const cambiarPassword = async (id, passwordHash) => {
+  await pool.query('UPDATE usuarios SET password_hash = $2 WHERE id = $1', [id, passwordHash]);
+};
+
+
 module.exports = {
-  crear, buscarPorEmail, buscarPorId, listar, actualizar, desactivar, activar, contarAdminsActivos,
+  crear, buscarPorEmail, buscarPorId, listar, actualizar, desactivar, activar, contarAdminsActivos,  obtenerPerfil, actualizarPerfil, obtenerHash, cambiarPassword,
 };
