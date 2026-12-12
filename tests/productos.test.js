@@ -80,4 +80,53 @@ describe('Catálogo de productos', () => {
     const despues = await request(app).get('/api/v1/productos/' + idProducto).set('Authorization', admin);
     assert.equal(despues.status, 404);
   });
+
+  it('el catálogo trae código, marca, modelo y el stock real del Excel', async () => {
+    const r = await request(app).get('/api/v1/productos').set('Authorization', cliente);
+    const folk = r.body.find((p) => p.codigo === 'GA001');
+    assert.equal(folk.nombre, 'Guitarra Acústica Folk');
+    assert.equal(folk.marca, 'Yamaha');
+    assert.equal(folk.modelo, 'F310');
+    assert.equal(folk.stock, 8);
+    assert.equal(folk.stock_minimo, 3);
+  });
+
+  it('stock crítico: calculado en la base (stock <= mínimo), solo VENDEDOR y ADMIN', async () => {
+    const r = await request(app).get('/api/v1/productos/criticos').set('Authorization', vendedor);
+    assert.equal(r.status, 200);
+    assert.ok(r.body.length > 0);
+    assert.ok(r.body.every((p) => p.stock <= p.stock_minimo));
+    // ordenados de menor a mayor stock
+    assert.deepEqual(r.body.map((p) => p.stock), [...r.body.map((p) => p.stock)].sort((a, b) => a - b));
+
+    const deCliente = await request(app).get('/api/v1/productos/criticos').set('Authorization', cliente);
+    assert.equal(deCliente.status, 403);
+  });
+
+  it('al subir el stock mínimo de un producto, pasa a ser crítico (y al reponer stock, sale)', async () => {
+    const { body: folk } = await request(app).get('/api/v1/productos').set('Authorization', vendedor)
+      .then((r) => ({ body: r.body.find((p) => p.codigo === 'GA001') }));
+    const datos = {
+      codigo: folk.codigo, nombre: folk.nombre, marca: folk.marca, modelo: folk.modelo, descripcion: folk.descripcion,
+      precio: folk.precio, stock: folk.stock, imagen: folk.imagen, descuento: folk.descuento, categoria_id: folk.categoria_id,
+    };
+    const criticos = async () => (await request(app).get('/api/v1/productos/criticos').set('Authorization', vendedor)).body.map((p) => p.id);
+
+    await request(app).put(`/api/v1/productos/${folk.id}`).set('Authorization', vendedor).send({ ...datos, stock_minimo: 10 });
+    assert.ok((await criticos()).includes(folk.id));
+
+    await request(app).put(`/api/v1/productos/${folk.id}`).set('Authorization', vendedor).send({ ...datos, stock: 30, stock_minimo: 10 });
+    assert.ok(!(await criticos()).includes(folk.id));
+  });
+
+  it('código repetido (409) y stock mínimo negativo (400)', async () => {
+    const repetido = await request(app).post('/api/v1/productos').set('Authorization', vendedor)
+      .send({ ...nuevo, nombre: 'Otro Ukelele', codigo: 'GA001' });
+    assert.equal(repetido.status, 409);
+    assert.match(repetido.body.error, /código/);
+
+    const negativo = await request(app).post('/api/v1/productos').set('Authorization', vendedor)
+      .send({ ...nuevo, nombre: 'Otro Ukelele', stock_minimo: -1 });
+    assert.equal(negativo.status, 400);
+  });
 });

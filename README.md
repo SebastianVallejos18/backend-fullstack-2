@@ -3,8 +3,8 @@
 API REST de la tienda **Sonido Vivo** en **Node.js + Express**, con base de datos **PostgreSQL en Amazon RDS** y autenticación con **JWT**.
 
 - **Frontend:** [Sonido-vivo-Fullstack-2-React](https://github.com/SebastianVallejos18/Sonido-vivo-Fullstack-2-React)
-- **Aplicación desplegada:** http://34.237.71.249:5173
-- **Documentación Swagger:** http://34.237.71.249:5173/api-docs
+- **Aplicación desplegada:** http://32.195.40.10:5173
+- **Documentación Swagger:** http://32.195.40.10:5173/api-docs
 
 Desarrollo Full Stack II (DSY1104) · Grupo 6
 
@@ -229,7 +229,7 @@ Comprobar: `GET http://localhost:8080/api/v1/health` debe responder `{"estado":"
 Ningún secreto se sube al repositorio, se escribe en la documentación ni aparece en capturas.
 
 ## Documentación Swagger
-- En el despliegue: http://34.237.71.249:5173/api-docs (el front reenvía `/api` y `/api-docs` a la API).
+- En el despliegue: http://32.195.40.10:5173/api-docs (el front reenvía `/api` y `/api-docs` a la API).
 - En local: http://localhost:8080/api-docs
 
 Para probar las rutas protegidas:

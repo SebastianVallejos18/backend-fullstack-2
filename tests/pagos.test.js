@@ -34,6 +34,7 @@ describe('Pago con Mercado Pago (Checkout Pro)', () => {
 
   before(async () => {
     await prepararBase();
+    await pool.query('UPDATE productos SET stock = 10'); // Stock parejo (10) para que las cuentas de estas pruebas no dependan del stock real del Excel
     await crearUsuario('Ana', 'ana@prueba.cl', 'CLIENTE');
     await crearUsuario('Beto', 'beto@prueba.cl', 'CLIENTE');
     await crearUsuario('Vendedor', 'vendedor@prueba.cl', 'VENDEDOR');
@@ -98,6 +99,8 @@ describe('Pago con Mercado Pago (Checkout Pro)', () => {
     assert.equal(r.status, 200);
     assert.equal(r.body.estado_pago, 'RECHAZADO');
     assert.equal(r.body.estado, 'ANULADO');
+    assert.equal(r.body.historial.at(-1).estado, 'ANULADO');
+    assert.equal(r.body.historial.at(-1).detalle, 'Pago rechazado en Mercado Pago');
     assert.equal(await stockDe(p1), antes);
 
     await request(app).post('/api/v1/pagos/confirmar').set('Authorization', ana).send({ pago_id: 9002 });

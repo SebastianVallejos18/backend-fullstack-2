@@ -52,10 +52,18 @@ const crearPedido = async (req, res) => {
   }
 };
 
-// El cliente ve solo sus pedidos; vendedor y admin ven todos
+// El cliente ve solo los suyos. El personal ve todos, y el ADMIN puede pedir
+// el historial de un usuario con ?usuario_id=
 const listarPedidos = async (req, res) => {
+  const { usuario_id } = req.query;
+  if (usuario_id !== undefined) {
+    if (req.usuario.rol !== 'ADMIN') return res.status(403).json({ error: 'Solo el administrador consulta el historial de otro usuario' });
+    if (!idValido(usuario_id)) return res.status(400).json({ error: 'usuario_id inválido' });
+  }
   try {
-    const usuarioId = esPersonal(req.usuario.rol) ? null : req.usuario.id;
+    let usuarioId = null;
+    if (!esPersonal(req.usuario.rol)) usuarioId = req.usuario.id;
+    else if (usuario_id !== undefined) usuarioId = Number(usuario_id);
     res.json(await repo.listar(usuarioId));
   } catch (err) {
     console.error(err);
@@ -80,9 +88,17 @@ const obtenerPedido = async (req, res) => {
 
 const cambiarEstado = async (req, res) => {
   if (!idValido(req.params.id)) return res.status(400).json({ error: 'id inválido' });
-  const { estado } = req.body ?? {};
+  const { estado, codigo_seguimiento } = req.body ?? {};
   if (!ESTADOS.includes(estado)) {
     return res.status(400).json({ error: 'estado debe ser EN_PREPARACION, DESPACHADO o ENTREGADO' });
+  }
+  // Código de seguimiento: opcional, solo al despachar; letras, números o guiones
+  const codigo = typeof codigo_seguimiento === 'string' ? codigo_seguimiento.trim().toUpperCase() : '';
+  if (codigo_seguimiento !== undefined && codigo_seguimiento !== null && codigo_seguimiento !== '') {
+    if (estado !== 'DESPACHADO') return res.status(400).json({ error: 'El código de seguimiento se ingresa al despachar' });
+    if (!/^[A-Z0-9-]{4,30}$/.test(codigo)) {
+      return res.status(400).json({ error: 'El código de seguimiento debe tener entre 4 y 30 letras, números o guiones' });
+    }
   }
   try {
     const pedido = await repo.buscarPorId(Number(req.params.id));
@@ -93,7 +109,10 @@ const cambiarEstado = async (req, res) => {
     if (ESTADOS.indexOf(estado) <= ESTADOS.indexOf(pedido.estado)) {
       return res.status(409).json({ error: `El pedido está ${pedido.estado}: el estado solo puede avanzar` });
     }
-    res.json(await repo.cambiarEstado(pedido.id, estado));
+    if (codigo && pedido.metodo !== 'DESPACHO') {
+      return res.status(400).json({ error: 'Los pedidos con retiro no llevan código de seguimiento' });
+    }
+    res.json(await repo.cambiarEstado(pedido.id, estado, { usuarioId: req.usuario.id, codigoSeguimiento: codigo || null }));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Error al cambiar el estado' });
@@ -121,16 +140,22 @@ const fechaValida = (texto) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === texto;
 };
 
+// Lee desde/hasta de la URL (sin fechas: últimos 30 días). Devuelve el error a mostrar, si hay.
+const leerRango = (query) => {
+  const hasta = query.hasta ?? hoyEnChile();
+  const desde = query.desde ?? restarDias(hasta, 29);
+  if (!fechaValida(desde) || !fechaValida(hasta)) {
+    return { error: 'desde y hasta deben ser fechas válidas con formato AAAA-MM-DD' };
+  }
+  if (desde > hasta) return { error: 'desde no puede ser posterior a hasta' };
+  return { desde, hasta };
+};
+
 // Sin fechas: últimos 30 días. Agrupa por día (o por mes).
 const resumenVentas = async (req, res) => {
-  const hasta = req.query.hasta ?? hoyEnChile();
-  const desde = req.query.desde ?? restarDias(hasta, 29);
+  const { desde, hasta, error } = leerRango(req.query);
+  if (error) return res.status(400).json({ error });
   const agrupar = req.query.agrupar ?? 'dia';
-
-  if (!fechaValida(desde) || !fechaValida(hasta)) {
-    return res.status(400).json({ error: 'desde y hasta deben ser fechas válidas con formato AAAA-MM-DD' });
-  }
-  if (desde > hasta) return res.status(400).json({ error: 'desde no puede ser posterior a hasta' });
   if (!AGRUPACIONES.includes(agrupar)) return res.status(400).json({ error: 'agrupar debe ser dia o mes' });
 
   try {
@@ -141,4 +166,16 @@ const resumenVentas = async (req, res) => {
   }
 };
 
-module.exports = { crearPedido, listarPedidos, obtenerPedido, cambiarEstado, resumenVentas };
+// GET /pedidos/estados: cuántos pedidos hay en cada estado (entrega y pago) en el período
+const resumenEstados = async (req, res) => {
+  const { desde, hasta, error } = leerRango(req.query);
+  if (error) return res.status(400).json({ error });
+  try {
+    res.json(await repo.resumenEstados({ desde, hasta }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al calcular los pedidos por estado' });
+  }
+};
+
+module.exports = { crearPedido, listarPedidos, obtenerPedido, cambiarEstado, resumenVentas, resumenEstados };

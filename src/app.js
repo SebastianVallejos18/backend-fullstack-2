@@ -8,6 +8,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const authRoutes = require('./routes/auth.routes');
 const usuarioRoutes = require('./routes/usuario.routes');
+const categoriaRoutes = require('./routes/categoria.routes');
 const productoRoutes = require('./routes/producto.routes');
 const pedidoRoutes = require('./routes/pedido.routes');
 const ubicacionRoutes = require('./routes/ubicacion.routes');
@@ -24,6 +25,7 @@ app.get('/api/v1/health', (req, res) => res.json({ estado: 'ok' }));
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/usuarios', usuarioRoutes);
 app.use('/api/v1/productos', productoRoutes);
+app.use('/api/v1/categorias', categoriaRoutes);
 app.use('/api/v1/pedidos', pedidoRoutes);
 app.use('/api/v1/ubicaciones', ubicacionRoutes);
 app.use('/api/v1/pagos', pagoRoutes);

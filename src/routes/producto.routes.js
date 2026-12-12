@@ -5,6 +5,7 @@ const c = require('../controllers/producto.controller');
 // Regla de seguridad del caso: todo el catálogo exige sesión (cualquier rol puede leerlo)
 router.use(verificarToken);
 router.get('/categorias', c.listarCategorias);
+router.get('/criticos', exigirRol('ADMIN', 'VENDEDOR'), c.listarCriticos);
 router.get('/', c.listarProductos);
 router.get('/:id', c.obtenerProducto);
 router.post('/', exigirRol('ADMIN', 'VENDEDOR'), c.crearProducto);

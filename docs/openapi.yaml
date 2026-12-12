@@ -45,14 +45,20 @@ components:
         id: { type: integer, example: 1 }
         slug: { type: string, example: guitarras-acusticas }
         titulo: { type: string, example: Guitarras Acústicas }
+        activo: { type: boolean, example: true }
+        productos: { type: integer, description: Productos activos de la categoría, example: 5 }
     Producto:
       type: object
       properties:
         id: { type: integer, example: 12 }
+        codigo: { type: string, nullable: true, example: GA001 }
         nombre: { type: string, example: Guitarra Acústica Folk }
+        marca: { type: string, nullable: true, example: Yamaha }
+        modelo: { type: string, nullable: true, example: F310 }
         descripcion: { type: string, example: 'Tapa de abeto, aros y fondo de meranti.' }
         precio: { type: integer, description: Precio en pesos chilenos, example: 129990 }
-        stock: { type: integer, example: 10 }
+        stock: { type: integer, example: 8 }
+        stock_minimo: { type: integer, description: 'Con stock <= stock_minimo el producto es crítico', example: 3 }
         imagen: { type: string, example: /guitarra.jpeg }
         descuento: { type: integer, description: Porcentaje de descuento (0 a 90), example: 20 }
         activo: { type: boolean, example: true }
@@ -63,10 +69,14 @@ components:
       type: object
       required: [nombre, precio, stock, categoria_id]
       properties:
+        codigo: { type: string, maxLength: 10, description: Único (letras, números o guiones), example: UK001 }
         nombre: { type: string, minLength: 2, maxLength: 100, example: Ukelele Soprano }
+        marca: { type: string, maxLength: 60, example: Kala }
+        modelo: { type: string, maxLength: 60, example: KA-15S }
         descripcion: { type: string, example: 'Caoba, cuerdas de nylon.' }
         precio: { type: integer, minimum: 0, example: 49990 }
         stock: { type: integer, minimum: 0, example: 5 }
+        stock_minimo: { type: integer, minimum: 0, default: 3, example: 3 }
         imagen: { type: string, example: /guitarra.jpeg }
         descuento: { type: integer, minimum: 0, maximum: 90, example: 0 }
         categoria_id: { type: integer, example: 1 }
@@ -90,6 +100,7 @@ components:
         telefono: { type: string, example: '+56912345678' }
         estado: { type: string, enum: [EN_PREPARACION, DESPACHADO, ENTREGADO, ANULADO], description: ANULADO cuando se rechaza el pago }
         estado_pago: { type: string, enum: [PENDIENTE, APROBADO, RECHAZADO], description: Estado del pago con Mercado Pago, example: APROBADO }
+        codigo_seguimiento: { type: string, nullable: true, description: Se ingresa al despachar (solo DESPACHO), example: CX-12345678 }
         total: { type: integer, example: 207984 }
         creado_en: { type: string, format: date-time }
         ubicacion_retiro_id: { type: integer, nullable: true, description: Solo en pedidos RETIRO, example: 2 }
@@ -106,6 +117,16 @@ components:
             items:
               type: array
               items: { $ref: '#/components/schemas/ItemPedido' }
+            historial:
+              type: array
+              description: Cambios de estado del pedido, del más antiguo al más reciente
+              items:
+                type: object
+                properties:
+                  estado: { type: string, example: DESPACHADO }
+                  detalle: { type: string, nullable: true, example: 'Código de seguimiento: CX-12345678' }
+                  usuario: { type: string, nullable: true, description: Quién hizo el cambio (null = el sistema), example: Vendedor }
+                  creado_en: { type: string, format: date-time }
     Ubicacion:
       type: object
       properties:
@@ -247,6 +268,65 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: Credenciales inválidas }
+  /auth/perfil:
+    get:
+      tags: [Autenticación]
+      summary: Ver mi perfil (cualquier rol)
+      description: Los datos del usuario de la sesión; el id sale del token.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Perfil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer, example: 3 }
+                  nombre: { type: string, example: Ana Pérez }
+                  email: { type: string, example: ana@correo.cl }
+                  rol: { type: string, enum: [ADMIN, VENDEDOR, CLIENTE] }
+                  telefono: { type: string, nullable: true, example: '+56912345678' }
+                  direccion: { type: string, nullable: true, example: Av. Libertad 123, Viña del Mar }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+    put:
+      tags: [Autenticación]
+      summary: Editar mi perfil (cualquier rol)
+      description: >
+        Cambia nombre, email, teléfono y dirección. El rol no se puede cambiar (400).
+        Para cambiar la contraseña se envía password_actual y password_nueva.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email]
+              properties:
+                nombre: { type: string, example: Ana Pérez }
+                email: { type: string, example: ana@correo.cl }
+                telefono: { type: string, example: '+56912345678' }
+                direccion: { type: string, example: Av. Libertad 123, Viña del Mar }
+                password_actual: { type: string, format: password }
+                password_nueva: { type: string, format: password, minLength: 8 }
+      responses:
+        '200':
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer, example: 3 }
+                  nombre: { type: string, example: Ana Pérez }
+                  email: { type: string, example: ana@correo.cl }
+                  rol: { type: string, enum: [ADMIN, VENDEDOR, CLIENTE] }
+                  telefono: { type: string, nullable: true, example: '+56912345678' }
+                  direccion: { type: string, nullable: true, example: Av. Libertad 123, Viña del Mar }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '409': { description: El email ya está registrado }
   /usuarios:
     get:
       tags: [Usuarios]
@@ -365,6 +445,101 @@ paths:
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
+  /categorias:
+    get:
+      tags: [Categorías]
+      summary: Listar categorías (con sesión, cualquier rol)
+      description: Solo las activas. El personal puede pedir también las desactivadas con ?todas=true.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: todas, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Categoria' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+    post:
+      tags: [Categorías]
+      summary: Crear categoría (VENDEDOR o ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo]
+              properties:
+                titulo: { type: string, minLength: 3, maxLength: 100, description: El slug se genera solo a partir del título, example: Ukeleles }
+      responses:
+        '201':
+          description: Categoría creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { description: Ya existe una categoría con ese nombre }
+  /categorias/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Categorías]
+      summary: Renombrar categoría (VENDEDOR o ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo]
+              properties:
+                titulo: { type: string, minLength: 3, maxLength: 100, description: El slug se genera solo a partir del título, example: Ukeleles }
+      responses:
+        '200':
+          description: Categoría actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: Ya existe una categoría con ese nombre }
+    delete:
+      tags: [Categorías]
+      summary: Desactivar categoría (solo ADMIN, borrado lógico)
+      description: Regla de negocio, no se desactiva una categoría que aún tiene productos activos (409).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Categoría desactivada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { description: La categoría tiene productos activos }
+  /categorias/{id}/activar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Categorías]
+      summary: Reactivar categoría (solo ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Categoría activa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
   /productos/categorias:
     get:
       tags: [Productos]
@@ -411,7 +586,23 @@ paths:
         '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
-        '409': { description: Ya existe un producto con ese nombre }
+        '409': { description: Ya existe un producto con ese nombre o código }
+  /productos/criticos:
+    get:
+      tags: [Productos]
+      summary: Stock crítico (VENDEDOR o ADMIN)
+      description: Productos activos con stock menor o igual a su stock mínimo, calculado en la base. Los de menor stock primero.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Productos en stock crítico
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Producto' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
   /productos/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -448,7 +639,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
-        '409': { description: Ya existe un producto con ese nombre }
+        '409': { description: Ya existe un producto con ese nombre o código }
     delete:
       tags: [Productos]
       summary: Desactivar producto (borrado lógico; solo ADMIN)
@@ -509,7 +700,10 @@ paths:
     get:
       tags: [Pedidos]
       summary: Listar pedidos (CLIENTE ve los suyos; VENDEDOR y ADMIN ven todos)
+      description: Con ?usuario_id= el ADMIN consulta el historial de pedidos de un usuario (403 para otros roles).
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: usuario_id, in: query, required: false, schema: { type: integer, example: 3 } }
       responses:
         '200':
           description: Pedidos, del más reciente al más antiguo
@@ -537,6 +731,37 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ResumenVentas' }
+        '400': { $ref: '#/components/responses/DatosInvalidos' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+  /pedidos/estados:
+    get:
+      tags: [Pedidos]
+      summary: Pedidos por estado de entrega y de pago (solo ADMIN)
+      description: >
+        Cuenta todos los pedidos del período (pagados o no) por estado de entrega y por estado de pago.
+        Los estados sin pedidos aparecen con 0. Sin fechas, usa los últimos 30 días (hora de Chile).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date, example: '2026-11-01' } }
+        - { name: hasta, in: query, schema: { type: string, format: date, example: '2026-11-30' } }
+      responses:
+        '200':
+          description: Pedidos por estado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  desde: { type: string, format: date }
+                  hasta: { type: string, format: date }
+                  total_pedidos: { type: integer, example: 15 }
+                  por_estado:
+                    type: array
+                    items: { type: object, properties: { estado: { type: string }, pedidos: { type: integer }, monto: { type: integer } } }
+                  por_pago:
+                    type: array
+                    items: { type: object, properties: { estado: { type: string }, pedidos: { type: integer }, monto: { type: integer } } }
         '400': { $ref: '#/components/responses/DatosInvalidos' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
@@ -575,6 +800,7 @@ paths:
               required: [estado]
               properties:
                 estado: { type: string, enum: [DESPACHADO, ENTREGADO] }
+                codigo_seguimiento: { type: string, description: 'Opcional, solo al pasar a DESPACHADO un pedido con despacho (4 a 30 letras, números o guiones)', example: CX-12345678 }
       responses:
         '200':
           description: Pedido actualizado
@@ -739,7 +965,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutorizado' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
-        '409': { description: Ya existe una ubicación con ese nombre }
+        '409': { description: Ya existe una ubicación con ese nombre o código }
     delete:
       tags: [Ubicaciones]
       summary: Desactivar un punto de retiro (borrado lógico; solo ADMIN)
