@@ -98,6 +98,7 @@ components:
         telefono: { type: string, example: '+56912345678' }
         estado: { type: string, enum: [EN_PREPARACION, DESPACHADO, ENTREGADO, ANULADO], description: ANULADO cuando se rechaza el pago }
         estado_pago: { type: string, enum: [PENDIENTE, APROBADO, RECHAZADO], description: Estado del pago con Mercado Pago, example: APROBADO }
+        codigo_seguimiento: { type: string, nullable: true, description: Se ingresa al despachar (solo DESPACHO), example: CX-12345678 }
         total: { type: integer, example: 207984 }
         creado_en: { type: string, format: date-time }
         ubicacion_retiro_id: { type: integer, nullable: true, description: Solo en pedidos RETIRO, example: 2 }
@@ -114,6 +115,16 @@ components:
             items:
               type: array
               items: { $ref: '#/components/schemas/ItemPedido' }
+            historial:
+              type: array
+              description: Cambios de estado del pedido, del más antiguo al más reciente
+              items:
+                type: object
+                properties:
+                  estado: { type: string, example: DESPACHADO }
+                  detalle: { type: string, nullable: true, example: 'Código de seguimiento: CX-12345678' }
+                  usuario: { type: string, nullable: true, description: Quién hizo el cambio (null = el sistema), example: Vendedor }
+                  creado_en: { type: string, format: date-time }
     Ubicacion:
       type: object
       properties:
@@ -533,7 +544,10 @@ paths:
     get:
       tags: [Pedidos]
       summary: Listar pedidos (CLIENTE ve los suyos; VENDEDOR y ADMIN ven todos)
+      description: Con ?usuario_id= el ADMIN consulta el historial de pedidos de un usuario (403 para otros roles).
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: usuario_id, in: query, required: false, schema: { type: integer, example: 3 } }
       responses:
         '200':
           description: Pedidos, del más reciente al más antiguo
@@ -630,6 +644,7 @@ paths:
               required: [estado]
               properties:
                 estado: { type: string, enum: [DESPACHADO, ENTREGADO] }
+                codigo_seguimiento: { type: string, description: 'Opcional, solo al pasar a DESPACHADO un pedido con despacho (4 a 30 letras, números o guiones)', example: CX-12345678 }
       responses:
         '200':
           description: Pedido actualizado

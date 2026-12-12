@@ -12,12 +12,19 @@ class ErrorNegocio extends Error {
 // LEFT JOIN: los pedidos con despacho no tienen ubicación de retiro
 const SELECT_PEDIDO = `
   SELECT p.id, p.usuario_id, u.nombre AS cliente, u.email, p.metodo, p.direccion,
-         p.telefono, p.estado, p.estado_pago,  p.total, p.creado_en, 
+         p.telefono, p.estado, p.estado_pago, p.codigo_seguimiento,  p.total, p.creado_en, 
          p.ubicacion_retiro_id, r.nombre AS retiro_nombre, r.tipo AS retiro_tipo,
          r.direccion AS retiro_direccion, r.latitud::float AS retiro_latitud, r.longitud::float AS retiro_longitud
   FROM pedidos p
   JOIN usuarios u ON u.id = p.usuario_id
   LEFT JOIN ubicaciones r ON r.id = p.ubicacion_retiro_id`;
+
+// Guarda un cambio de estado en el historial. Recibe el cliente de la transacción en curso.
+const registrarEstado = (cliente, pedidoId, estado, usuarioId, detalle) =>
+  cliente.query(
+    'INSERT INTO pedido_estados (pedido_id, estado, usuario_id, detalle) VALUES ($1, $2, $3, $4)',
+    [pedidoId, estado, usuarioId, detalle]
+  );
 
 // Crea el pedido y descuenta stock en UNA transacción:
 // si un producto falla, no queda nada a medias (ROLLBACK)
@@ -68,6 +75,7 @@ const crear = async ({ usuarioId, metodo, direccion, telefono, ubicacionRetiroId
       [usuarioId, metodo, direccion, telefono, total, ubicacionRetiroId]
     );
     const pedidoId = rows[0].id;
+    await registrarEstado(cliente, pedidoId, 'EN_PREPARACION', usuarioId, 'Pedido creado');
 
     for (const linea of lineas) {
       await cliente.query(
@@ -105,13 +113,39 @@ const buscarPorId = async (id) => {
      WHERE d.pedido_id = $1 ORDER BY pr.nombre`,
     [id]
   );
-  return { ...rows[0], items };
+  // Historial: cada cambio de estado, con quién lo hizo y cuándo
+  const { rows: historial } = await pool.query(
+    `SELECT h.estado, h.detalle, h.creado_en, u.nombre AS usuario
+     FROM pedido_estados h
+     LEFT JOIN usuarios u ON u.id = h.usuario_id
+     WHERE h.pedido_id = $1 ORDER BY h.creado_en, h.id`,
+    [id]
+  );
+  return { ...rows[0], items, historial };
 };
 
-const cambiarEstado = async (id, estado) => {
-  await pool.query('UPDATE pedidos SET estado = $2 WHERE id = $1', [id, estado]);
+// Cambia el estado y lo deja en el historial en UNA transacción.
+// Al despachar se puede guardar el código de seguimiento del envío.
+const cambiarEstado = async (id, estado, { usuarioId, codigoSeguimiento } = {}) => {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    await cliente.query(
+      'UPDATE pedidos SET estado = $2, codigo_seguimiento = COALESCE($3, codigo_seguimiento) WHERE id = $1',
+      [id, estado, codigoSeguimiento ?? null]
+    );
+    const detalle = codigoSeguimiento ? `Código de seguimiento: ${codigoSeguimiento}` : null;
+    await registrarEstado(cliente, id, estado, usuarioId ?? null, detalle);
+    await cliente.query('COMMIT');
+  } catch (err) {
+    await cliente.query('ROLLBACK');
+    throw err;
+  } finally {
+    cliente.release();
+  }
   return buscarPorId(id);
 };
+
 // Registra el resultado del pago en UNA transacción.
 // - aprobado: el pedido queda pagado y sigue su curso (EN_PREPARACION).
 // - rechazado: el pedido se ANULA y el stock que se había descontado vuelve.
@@ -144,6 +178,8 @@ const registrarResultadoPago = async (pedidoId, { aprobado, mpPagoId }) => {
           "UPDATE pedidos SET estado_pago = 'RECHAZADO', estado = 'ANULADO', mp_pago_id = $2 WHERE id = $1",
           [pedidoId, mpPagoId]
         );
+        await registrarEstado(cliente, pedidoId, 'ANULADO', null, 'Pago rechazado en Mercado Pago');
+        
         // Devuelve al stock las unidades de cada producto del pedido
         await cliente.query(
           `UPDATE productos SET stock = productos.stock + d.cantidad

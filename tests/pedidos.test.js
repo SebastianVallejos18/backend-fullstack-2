@@ -126,4 +126,55 @@ describe('Pedidos (flujo principal y regla de stock)', () => {
     assert.equal(typeof r.body.retiro_latitud, 'number');
     assert.equal(r.body.direccion, null);
   });
+
+  it('historial: registra la creación y cada cambio de estado con quién lo hizo, y el código de seguimiento', async () => {
+    const r = await request(app).post('/api/v1/pedidos').set('Authorization', ana)
+      .send({ ...entrega, items: [{ producto_id: p2, cantidad: 1 }] });
+    const id = r.body.id;
+    assert.deepEqual(r.body.historial.map((h) => h.estado), ['EN_PREPARACION']);
+    await pool.query("UPDATE pedidos SET estado_pago = 'APROBADO' WHERE id = $1", [id]);
+
+    // Código de seguimiento inválido (400) y solo al despachar (400)
+    const malo = await request(app).patch(`/api/v1/pedidos/${id}/estado`).set('Authorization', vendedor)
+      .send({ estado: 'DESPACHADO', codigo_seguimiento: 'a b' });
+    assert.equal(malo.status, 400);
+
+    const despachar = await request(app).patch(`/api/v1/pedidos/${id}/estado`).set('Authorization', vendedor)
+      .send({ estado: 'DESPACHADO', codigo_seguimiento: 'cx-12345678' });
+    assert.equal(despachar.status, 200);
+    assert.equal(despachar.body.codigo_seguimiento, 'CX-12345678');
+
+    const entregar = await request(app).patch(`/api/v1/pedidos/${id}/estado`).set('Authorization', vendedor)
+      .send({ estado: 'ENTREGADO', codigo_seguimiento: 'CX-999999' });
+    assert.equal(entregar.status, 400);
+    const entregado = await request(app).patch(`/api/v1/pedidos/${id}/estado`).set('Authorization', vendedor)
+      .send({ estado: 'ENTREGADO' });
+
+    // El cliente ve el historial completo de su pedido
+    const detalle = await request(app).get(`/api/v1/pedidos/${id}`).set('Authorization', ana);
+    assert.equal(entregado.status, 200);
+    assert.deepEqual(detalle.body.historial.map((h) => h.estado), ['EN_PREPARACION', 'DESPACHADO', 'ENTREGADO']);
+    assert.equal(detalle.body.historial[1].usuario, 'Vendedor');
+    assert.equal(detalle.body.historial[1].detalle, 'Código de seguimiento: CX-12345678');
+    assert.equal(detalle.body.codigo_seguimiento, 'CX-12345678');
+  });
+
+  it('historial por usuario: el ADMIN ve los pedidos de un usuario; el vendedor y el cliente no (403)', async () => {
+    await crearUsuario('Admin', 'admin@prueba.cl', 'ADMIN');
+    const admin = await token('admin@prueba.cl');
+    const { rows } = await pool.query("SELECT id FROM usuarios WHERE email IN ('ana@prueba.cl', 'beto@prueba.cl') ORDER BY email");
+    const [idAna, idBeto] = rows.map((fila) => fila.id);
+
+    const deAna = await request(app).get(`/api/v1/pedidos?usuario_id=${idAna}`).set('Authorization', admin);
+    assert.equal(deAna.status, 200);
+    assert.ok(deAna.body.length > 0);
+    assert.ok(deAna.body.every((pedido) => pedido.usuario_id === idAna));
+
+    const deBeto = await request(app).get(`/api/v1/pedidos?usuario_id=${idBeto}`).set('Authorization', admin);
+    assert.ok(deBeto.body.every((pedido) => pedido.usuario_id === idBeto));
+
+    assert.equal((await request(app).get(`/api/v1/pedidos?usuario_id=${idAna}`).set('Authorization', vendedor)).status, 403);
+    assert.equal((await request(app).get(`/api/v1/pedidos?usuario_id=${idAna}`).set('Authorization', beto)).status, 403);
+    assert.equal((await request(app).get('/api/v1/pedidos?usuario_id=abc').set('Authorization', admin)).status, 400);
+  });
 });
