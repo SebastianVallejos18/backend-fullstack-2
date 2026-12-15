@@ -1,0 +1,534 @@
+TAP version 13
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: Autenticación (registro, login y JWT)
+    # Subtest: registro crea un CLIENTE (201) y guarda la contraseña con hash
+    ok 1 - registro crea un CLIENTE (201) y guarda la contraseña con hash
+      ---
+      duration_ms: 220.131443
+      type: 'test'
+      ...
+    # Subtest: registro con un email repetido responde 409
+    ok 2 - registro con un email repetido responde 409
+      ---
+      duration_ms: 148.360299
+      type: 'test'
+      ...
+    # Subtest: registro con datos inválidos responde 400
+    ok 3 - registro con datos inválidos responde 400
+      ---
+      duration_ms: 7.038548
+      type: 'test'
+      ...
+    # Subtest: login correcto devuelve 200 con token JWT y datos del usuario
+    ok 4 - login correcto devuelve 200 con token JWT y datos del usuario
+      ---
+      duration_ms: 147.641207
+      type: 'test'
+      ...
+    # Subtest: login con contraseña incorrecta responde 401
+    ok 5 - login con contraseña incorrecta responde 401
+      ---
+      duration_ms: 144.471177
+      type: 'test'
+      ...
+    # Subtest: una ruta protegida sin token responde 401
+    ok 6 - una ruta protegida sin token responde 401
+      ---
+      duration_ms: 5.684552
+      type: 'test'
+      ...
+    # Subtest: un token alterado responde 401
+    ok 7 - un token alterado responde 401
+      ---
+      duration_ms: 144.832577
+      type: 'test'
+      ...
+    # Subtest: perfil: cada usuario ve y edita sus datos (nombre, email, teléfono, dirección)
+    ok 8 - perfil: cada usuario ve y edita sus datos (nombre, email, teléfono, dirección)
+      ---
+      duration_ms: 157.687352
+      type: 'test'
+      ...
+    # Subtest: perfil: no se puede cambiar el rol (400), ni usar un email ajeno (409), ni datos inválidos (400)
+    ok 9 - perfil: no se puede cambiar el rol (400), ni usar un email ajeno (409), ni datos inválidos (400)
+      ---
+      duration_ms: 164.938
+      type: 'test'
+      ...
+    # Subtest: perfil: cambiar la contraseña exige la actual; con la nueva se puede iniciar sesión
+    ok 10 - perfil: cambiar la contraseña exige la actual; con la nueva se puede iniciar sesión
+      ---
+      duration_ms: 734.660032
+      type: 'test'
+      ...
+    1..10
+ok 1 - Autenticación (registro, login y JWT)
+  ---
+  duration_ms: 2254.004847
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: CRUD de categorías
+    # Subtest: el slug se arma del título sin tildes ni espacios
+    ok 1 - el slug se arma del título sin tildes ni espacios
+      ---
+      duration_ms: 1.750899
+      type: 'test'
+      ...
+    # Subtest: READ: con sesión lista las 10 categorías con cuántos productos activos tiene cada una
+    ok 2 - READ: con sesión lista las 10 categorías con cuántos productos activos tiene cada una
+      ---
+      duration_ms: 17.137218
+      type: 'test'
+      ...
+    # Subtest: CREATE: el vendedor crea una categoría (201); el cliente no (403); nombre repetido (409); inválido (400)
+    ok 3 - CREATE: el vendedor crea una categoría (201); el cliente no (403); nombre repetido (409); inválido (400)
+      ---
+      duration_ms: 31.498439
+      type: 'test'
+      ...
+    # Subtest: asociar productos: un producto se puede mover a la categoría nueva y el catálogo lo muestra ahí
+    ok 4 - asociar productos: un producto se puede mover a la categoría nueva y el catálogo lo muestra ahí
+      ---
+      duration_ms: 22.76932
+      type: 'test'
+      ...
+    # Subtest: UPDATE: renombrar cambia también el slug (200)
+    ok 5 - UPDATE: renombrar cambia también el slug (200)
+      ---
+      duration_ms: 18.482579
+      type: 'test'
+      ...
+    # Subtest: regla de negocio: no se desactiva una categoría con productos activos (409); vacía sí, y deja de verse
+    ok 6 - regla de negocio: no se desactiva una categoría con productos activos (409); vacía sí, y deja de verse
+      ---
+      duration_ms: 50.572281
+      type: 'test'
+      ...
+    1..6
+ok 2 - CRUD de categorías
+  ---
+  duration_ms: 1187.909889
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: Pago con Mercado Pago (Checkout Pro)
+    # Subtest: el pedido nace con el pago PENDIENTE y el stock ya descontado (opción A)
+    ok 1 - el pedido nace con el pago PENDIENTE y el stock ya descontado (opción A)
+      ---
+      duration_ms: 32.360961
+      type: 'test'
+      ...
+    # Subtest: crea el cobro con los precios del pedido guardado y devuelve el link de pago (201)
+    ok 2 - crea el cobro con los precios del pedido guardado y devuelve el link de pago (201)
+      ---
+      duration_ms: 36.286012
+      type: 'test'
+      ...
+    # Subtest: nadie paga un pedido ajeno (403), sin sesión (401) ni un vendedor (403)
+    ok 3 - nadie paga un pedido ajeno (403), sin sesión (401) ni un vendedor (403)
+      ---
+      duration_ms: 36.91566
+      type: 'test'
+      ...
+    # Subtest: pago aprobado: el pedido queda pagado y el vendedor ya puede despacharlo
+    ok 4 - pago aprobado: el pedido queda pagado y el vendedor ya puede despacharlo
+      ---
+      duration_ms: 71.176435
+      type: 'test'
+      ...
+    # Subtest: pago rechazado: el pedido se ANULA y el stock vuelve, una sola vez aunque se confirme dos veces
+    ok 5 - pago rechazado: el pedido se ANULA y el stock vuelve, una sola vez aunque se confirme dos veces
+      ---
+      duration_ms: 69.648574
+      type: 'test'
+      ...
+    # Subtest: pago pendiente: el pedido sigue PENDIENTE y no se puede despachar (409)
+    ok 6 - pago pendiente: el pedido sigue PENDIENTE y no se puede despachar (409)
+      ---
+      duration_ms: 36.622571
+      type: 'test'
+      ...
+    # Subtest: verificar: sin volver a la tienda, busca el pago del pedido en Mercado Pago y lo registra
+    ok 7 - verificar: sin volver a la tienda, busca el pago del pedido en Mercado Pago y lo registra
+      ---
+      duration_ms: 54.931772
+      type: 'test'
+      ...
+    # Subtest: monto distinto al total (409), pago de otro cliente (403) y pago_id inválido (400)
+    ok 8 - monto distinto al total (409), pago de otro cliente (403) y pago_id inválido (400)
+      ---
+      duration_ms: 43.959169
+      type: 'test'
+      ...
+    1..8
+ok 3 - Pago con Mercado Pago (Checkout Pro)
+  ---
+  duration_ms: 1474.486146
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: Pedidos (flujo principal y regla de stock)
+    # Subtest: CREATE: el cliente crea un pedido (201), el total lo calcula el servidor y se descuenta el stock
+    ok 1 - CREATE: el cliente crea un pedido (201), el total lo calcula el servidor y se descuenta el stock
+      ---
+      duration_ms: 28.287188
+      type: 'test'
+      ...
+    # Subtest: regla de negocio: sin stock responde 409 y la transacción no deja nada a medias
+    ok 2 - regla de negocio: sin stock responde 409 y la transacción no deja nada a medias
+      ---
+      duration_ms: 15.298324
+      type: 'test'
+      ...
+    # Subtest: regla de negocio: compras simultáneas no venden más unidades de las que hay
+    ok 3 - regla de negocio: compras simultáneas no venden más unidades de las que hay
+      ---
+      duration_ms: 75.161986
+      type: 'test'
+      ...
+    # Subtest: despacho sin dirección responde 400
+    ok 4 - despacho sin dirección responde 400
+      ---
+      duration_ms: 5.283227
+      type: 'test'
+      ...
+    # Subtest: READ: cada cliente ve solo sus pedidos; el vendedor ve todos
+    ok 5 - READ: cada cliente ve solo sus pedidos; el vendedor ve todos
+      ---
+      duration_ms: 14.929727
+      type: 'test'
+      ...
+    # Subtest: un cliente no puede ver el detalle de un pedido ajeno (403)
+    ok 6 - un cliente no puede ver el detalle de un pedido ajeno (403)
+      ---
+      duration_ms: 12.698098
+      type: 'test'
+      ...
+    # Subtest: UPDATE: sin pago aprobado no se puede avanzar (409); pagado, avanza y no retrocede (409)
+    ok 7 - UPDATE: sin pago aprobado no se puede avanzar (409); pagado, avanza y no retrocede (409)
+      ---
+      duration_ms: 48.443448
+      type: 'test'
+      ...
+    # Subtest: un cliente no puede cambiar estados (403) y un vendedor no puede comprar (403)
+    ok 8 - un cliente no puede cambiar estados (403) y un vendedor no puede comprar (403)
+      ---
+      duration_ms: 8.83461
+      type: 'test'
+      ...
+    # Subtest: retiro: exige elegir una ubicación activa (400) y el pedido muestra dónde retirar
+    ok 9 - retiro: exige elegir una ubicación activa (400) y el pedido muestra dónde retirar
+      ---
+      duration_ms: 33.454511
+      type: 'test'
+      ...
+    # Subtest: historial: registra la creación y cada cambio de estado con quién lo hizo, y el código de seguimiento
+    ok 10 - historial: registra la creación y cada cambio de estado con quién lo hizo, y el código de seguimiento
+      ---
+      duration_ms: 73.713109
+      type: 'test'
+      ...
+    # Subtest: historial por usuario: el ADMIN ve los pedidos de un usuario; el vendedor y el cliente no (403)
+    ok 11 - historial por usuario: el ADMIN ve los pedidos de un usuario; el vendedor y el cliente no (403)
+      ---
+      duration_ms: 300.450369
+      type: 'test'
+      ...
+    1..11
+ok 4 - Pedidos (flujo principal y regla de stock)
+  ---
+  duration_ms: 1667.592563
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: Catálogo de productos
+    # Subtest: el catálogo exige sesión: sin token responde 401
+    ok 1 - el catálogo exige sesión: sin token responde 401
+      ---
+      duration_ms: 12.04583
+      type: 'test'
+      ...
+    # Subtest: con sesión (cualquier rol) trae los 51 productos con su categoría
+    ok 2 - con sesión (cualquier rol) trae los 51 productos con su categoría
+      ---
+      duration_ms: 11.911232
+      type: 'test'
+      ...
+    # Subtest: con sesión trae las 10 categorías
+    ok 3 - con sesión trae las 10 categorías
+      ---
+      duration_ms: 7.07006
+      type: 'test'
+      ...
+    # Subtest: CREATE: un VENDEDOR crea un producto (201)
+    ok 4 - CREATE: un VENDEDOR crea un producto (201)
+      ---
+      duration_ms: 12.519566
+      type: 'test'
+      ...
+    # Subtest: un CLIENTE no puede crear productos (403)
+    ok 5 - un CLIENTE no puede crear productos (403)
+      ---
+      duration_ms: 5.333257
+      type: 'test'
+      ...
+    # Subtest: nombre repetido (409) y categoría inexistente (400)
+    ok 6 - nombre repetido (409) y categoría inexistente (400)
+      ---
+      duration_ms: 16.577663
+      type: 'test'
+      ...
+    # Subtest: UPDATE: el vendedor actualiza el stock (200)
+    ok 7 - UPDATE: el vendedor actualiza el stock (200)
+      ---
+      duration_ms: 10.886521
+      type: 'test'
+      ...
+    # Subtest: DELETE: el vendedor no puede desactivar (403), el admin sí (200) y deja de verse (404)
+    ok 8 - DELETE: el vendedor no puede desactivar (403), el admin sí (200) y deja de verse (404)
+      ---
+      duration_ms: 16.18961
+      type: 'test'
+      ...
+    # Subtest: el catálogo trae código, marca, modelo y el stock real del Excel
+    ok 9 - el catálogo trae código, marca, modelo y el stock real del Excel
+      ---
+      duration_ms: 11.181389
+      type: 'test'
+      ...
+    # Subtest: stock crítico: calculado en la base (stock <= mínimo), solo VENDEDOR y ADMIN
+    ok 10 - stock crítico: calculado en la base (stock <= mínimo), solo VENDEDOR y ADMIN
+      ---
+      duration_ms: 14.702067
+      type: 'test'
+      ...
+    # Subtest: al subir el stock mínimo de un producto, pasa a ser crítico (y al reponer stock, sale)
+    ok 11 - al subir el stock mínimo de un producto, pasa a ser crítico (y al reponer stock, sale)
+      ---
+      duration_ms: 36.911056
+      type: 'test'
+      ...
+    # Subtest: código repetido (409) y stock mínimo negativo (400)
+    ok 12 - código repetido (409) y stock mínimo negativo (400)
+      ---
+      duration_ms: 12.529404
+      type: 'test'
+      ...
+    1..12
+ok 5 - Catálogo de productos
+  ---
+  duration_ms: 1200.742125
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: Resumen de ventas por período (solo ADMIN)
+    # Subtest: sin token 401; VENDEDOR y CLIENTE no ven el reporte (403)
+    ok 1 - sin token 401; VENDEDOR y CLIENTE no ven el reporte (403)
+      ---
+      duration_ms: 15.728344
+      type: 'test'
+      ...
+    # Subtest: el ADMIN ve totales, ventas por día (hora de Chile) y productos más vendidos del período
+    ok 2 - el ADMIN ve totales, ventas por día (hora de Chile) y productos más vendidos del período
+      ---
+      duration_ms: 21.163944
+      type: 'test'
+      ...
+    # Subtest: agrupar=mes suma los pedidos de cada mes
+    ok 3 - agrupar=mes suma los pedidos de cada mes
+      ---
+      duration_ms: 11.627398
+      type: 'test'
+      ...
+    # Subtest: un período sin ventas responde 200 con todo en cero
+    ok 4 - un período sin ventas responde 200 con todo en cero
+      ---
+      duration_ms: 11.378054
+      type: 'test'
+      ...
+    # Subtest: fechas inválidas, rango invertido o agrupación desconocida responden 400
+    ok 5 - fechas inválidas, rango invertido o agrupación desconocida responden 400
+      ---
+      duration_ms: 35.782859
+      type: 'test'
+      ...
+    # Subtest: pedidos por estado: cuenta todos los pedidos del período por estado de entrega y de pago
+    ok 6 - pedidos por estado: cuenta todos los pedidos del período por estado de entrega y de pago
+      ---
+      duration_ms: 12.486736
+      type: 'test'
+      ...
+    # Subtest: pedidos por estado: solo ADMIN (403) y fechas inválidas (400)
+    ok 7 - pedidos por estado: solo ADMIN (403) y fechas inválidas (400)
+      ---
+      duration_ms: 17.72592
+      type: 'test'
+      ...
+    1..7
+ok 6 - Resumen de ventas por período (solo ADMIN)
+  ---
+  duration_ms: 1186.781258
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: Ubicaciones del mapa (tienda y puntos de retiro)
+    # Subtest: sin token responde 401
+    ok 1 - sin token responde 401
+      ---
+      duration_ms: 8.222549
+      type: 'test'
+      ...
+    # Subtest: con sesión, el cliente ve la tienda primero y los puntos de retiro, con coordenadas numéricas
+    ok 2 - con sesión, el cliente ve la tienda primero y los puntos de retiro, con coordenadas numéricas
+      ---
+      duration_ms: 9.479037
+      type: 'test'
+      ...
+    # Subtest: un CLIENTE no puede crear ni modificar ubicaciones (403)
+    ok 3 - un CLIENTE no puede crear ni modificar ubicaciones (403)
+      ---
+      duration_ms: 9.616879
+      type: 'test'
+      ...
+    # Subtest: CREATE: el ADMIN agrega un punto de retiro (201)
+    ok 4 - CREATE: el ADMIN agrega un punto de retiro (201)
+      ---
+      duration_ms: 10.220201
+      type: 'test'
+      ...
+    # Subtest: datos inválidos (400) y una segunda tienda física (409)
+    ok 5 - datos inválidos (400) y una segunda tienda física (409)
+      ---
+      duration_ms: 12.313905
+      type: 'test'
+      ...
+    # Subtest: UPDATE: el ADMIN cambia la dirección y el marcador de la tienda (200)
+    ok 6 - UPDATE: el ADMIN cambia la dirección y el marcador de la tienda (200)
+      ---
+      duration_ms: 14.223263
+      type: 'test'
+      ...
+    # Subtest: DELETE: la tienda física no se puede desactivar (409), un punto de retiro sí (200)
+    ok 7 - DELETE: la tienda física no se puede desactivar (409), un punto de retiro sí (200)
+      ---
+      duration_ms: 19.844705
+      type: 'test'
+      ...
+    1..7
+ok 7 - Ubicaciones del mapa (tienda y puntos de retiro)
+  ---
+  duration_ms: 856.60623
+  type: 'suite'
+  ...
+# ◇ injected env (8) from .env
+# Conectado a la base de datos
+# Subtest: CRUD de usuarios (solo ADMIN)
+    # Subtest: CREATE: el admin crea un vendedor (201)
+    ok 1 - CREATE: el admin crea un vendedor (201)
+      ---
+      duration_ms: 148.209643
+      type: 'test'
+      ...
+    # Subtest: READ: el admin lista todos los usuarios (200)
+    ok 2 - READ: el admin lista todos los usuarios (200)
+      ---
+      duration_ms: 9.148654
+      type: 'test'
+      ...
+    # Subtest: UPDATE: el admin cambia nombre y email (200)
+    ok 3 - UPDATE: el admin cambia nombre y email (200)
+      ---
+      duration_ms: 11.338315
+      type: 'test'
+      ...
+    # Subtest: DELETE: desactivar es borrado lógico y el usuario ya no puede iniciar sesión
+    ok 4 - DELETE: desactivar es borrado lógico y el usuario ya no puede iniciar sesión
+      ---
+      duration_ms: 15.944721
+      type: 'test'
+      ...
+    # Subtest: activar devuelve el acceso al usuario (200)
+    ok 5 - activar devuelve el acceso al usuario (200)
+      ---
+      duration_ms: 8.363499
+      type: 'test'
+      ...
+    # Subtest: regla de negocio: no se puede desactivar al último administrador (409)
+    ok 6 - regla de negocio: no se puede desactivar al último administrador (409)
+      ---
+      duration_ms: 10.518019
+      type: 'test'
+      ...
+    # Subtest: crear con un email repetido responde 409
+    ok 7 - crear con un email repetido responde 409
+      ---
+      duration_ms: 146.280765
+      type: 'test'
+      ...
+    # Subtest: un CLIENTE no puede listar usuarios (403)
+    ok 8 - un CLIENTE no puede listar usuarios (403)
+      ---
+      duration_ms: 6.815167
+      type: 'test'
+      ...
+    1..8
+ok 8 - CRUD de usuarios (solo ADMIN)
+  ---
+  duration_ms: 1123.70131
+  type: 'suite'
+  ...
+1..8
+# tests 69
+# suites 8
+# pass 69
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15630.828472
+# start of coverage report
+# --------------------------------------------------------------------------------------------------------------------------------------------------
+# file                      | line % | branch % | funcs % | uncovered lines
+# --------------------------------------------------------------------------------------------------------------------------------------------------
+# src                       |        |          |         | 
+#  app.js                   | 100.00 |    66.67 |   33.33 | 
+#  config                   |        |          |         | 
+#   db.js                   |  93.94 |    50.00 |   66.67 | 15-16
+#   mercadopago.js          | 100.00 |   100.00 |  100.00 | 
+#  controllers              |        |          |         | 
+#   auth.controller.js      |  84.00 |    61.11 |  100.00 | 24-26 33-34 45-47
+#   categoria.controller.js |  82.42 |    60.61 |  100.00 | 28-30 40-42 54-57 74-76 86-88
+#   pago.controller.js      |  87.40 |    66.67 |  100.00 | 46-48 62-65 73-75 114-116 123-125
+#   pedido.controller.js    |  88.40 |    81.19 |  100.00 | 20-21 69-71 84-86 93-94 113-114 117-119 164-166 176-178
+#   perfil.controller.js    |  84.13 |    74.36 |  100.00 | 17-19 30-31 37-38 58-60
+#   producto.controller.js  |  77.86 |    60.34 |  100.00 | 10-11 15-16 20-21 26-27 30-31 57-59 66-68 76-78 90-94 121-124 135-137
+#   ubicacion.controller.js |  82.35 |    56.76 |  100.00 | 15-16 39-41 51-53 65-68 80-82
+#   usuario.controller.js   |  65.65 |    29.27 |   87.50 | 16-18 25-26 28-29 31-32 43-45 50-62 69-70 72-73 75-76 78-79 85-86 94-97 112-114 124-126
+#  middlewares              |        |          |         | 
+#   auth.middleware.js      | 100.00 |   100.00 |  100.00 | 
+#  repositories             |        |          |         | 
+#   categoria.repository.js | 100.00 |   100.00 |  100.00 | 
+#   pedido.repository.js    |  98.67 |    88.64 |  100.00 | 141-142 194-195
+#   producto.repository.js  | 100.00 |    90.91 |  100.00 | 
+#   ubicacion.repository.js | 100.00 |    87.50 |  100.00 | 
+#   usuario.repository.js   | 100.00 |    88.24 |  100.00 | 
+#  routes                   |        |          |         | 
+#   auth.routes.js          | 100.00 |   100.00 |  100.00 | 
+#   categoria.routes.js     | 100.00 |   100.00 |  100.00 | 
+#   pago.routes.js          | 100.00 |   100.00 |  100.00 | 
+#   pedido.routes.js        | 100.00 |   100.00 |  100.00 | 
+#   producto.routes.js      | 100.00 |   100.00 |  100.00 | 
+#   ubicacion.routes.js     | 100.00 |   100.00 |  100.00 | 
+#   usuario.routes.js       | 100.00 |   100.00 |  100.00 | 
+# --------------------------------------------------------------------------------------------------------------------------------------------------
+# all files                 |  89.55 |    70.45 |   96.67 | 
+# --------------------------------------------------------------------------------------------------------------------------------------------------
+# end of coverage report
