@@ -156,7 +156,7 @@ erDiagram
         boolean activo
     }
 ```
-Versión en draw.io: [Modelo entidad-relación](https://drive.google.com/file/d/1Lnw8oP4hJVbaYTTGW4ebBOm_TVaV_OYN/view?usp=drive_link)
+Versión en draw.io: [Modelo entidad-relación](https://drive.google.com/file/d/1KH0V1MdgvYhVCjU1zJqMQFjz9VYhsCO0/view?usp=drive_link)
 
 El modelo está en 3FN: la categoría, los datos del cliente, la dirección del punto de retiro y cada cambio de estado viven en su propia tabla y se referencian por id.
 
